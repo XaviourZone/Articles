@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Two Minds at War — AI War Simulation</title>
-<meta name="description" content="An interactive 3D simulation of a fictional war fought by two rival military AIs across air, sea, land, cyber and space — with air-defence domes, long-range SAMs, fleets, drone swarms and nuclear escalation.">
+<title>AI at War — Real-World Defence AI Simulation</title>
+<meta name="description" content="Interactive 3D simulation of how military AI networks would fight across today's real conflict theatres — Russia–Ukraine, Iran vs Israel & US, India–Pakistan (LoC) and the Taiwan Strait — using public, approximate data. Hypothetical, not a forecast.">
 <link rel="stylesheet" href="lib/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
@@ -21,8 +21,8 @@
 <div id="loader">
   <div class="ld-in">
     <div class="ld-ring"><i></i><i></i><i></i><b>AI</b></div>
-    <div class="ld-title">TWO MINDS AT WAR</div>
-    <div class="ld-sub">AI WAR SIMULATION · TERRA NOVA</div>
+    <div class="ld-title">AI AT WAR</div>
+    <div class="ld-sub">REAL-WORLD DEFENCE AI SIMULATION · 2026</div>
     <div class="ld-bar"><i id="ldFill"></i></div>
     <div class="ld-row"><span id="ldPct">0%</span><span id="ldEta">estimating time…</span></div>
     <div class="ld-status" id="ldStatus">Connecting to command network…</div>
@@ -33,22 +33,20 @@
 <!-- ================= INTRO PANEL ================= -->
 <div id="intro">
   <div class="panel-glass">
-    <div class="kicker"><span class="dot"></span> AI WAR SIMULATION · TERRA NOVA · YEAR 2041</div>
-    <h1>TWO MINDS <span>AT WAR</span></h1>
-    <p>Two fictional nations — <b class="ca">Aurelion</b> and <b class="ck">Kharvos</b> — go to war over the Shard Archipelago. Neither army is commanded by people alone. Each is run by its own military AI: <b class="ca">AEGIS</b>, a cautious central brain that keeps humans on the loop, and <b class="ck">HYDRA</b>, a fast, distributed swarm mind. Watch them see, decide and command fighters, warships, submarines, tanks, drone swarms, dome interceptors, long-range SAMs and nuclear forces through seven phases of war — from satellite surveillance and cyber attacks to the nuclear threshold. <b>Tap any asset</b> to see how it is wired into its AI, what data it sends, the parameters behind its decisions and the orders it receives.</p>
-    <div class="chips">
-      <span>🧠 2 rival AIs</span><span>✈ Air force</span><span>⚓ Navy</span><span>▲ Army</span><span>🛡 Dome &amp; SAM defence</span><span>🛰 Space &amp; cyber</span><span>☢ Nuclear escalation</span>
-    </div>
+    <div class="kicker"><span class="dot"></span> DEFENCE AI SIMULATION · REAL WORLD · DECEMBER 2026</div>
+    <h1>AI <span>AT WAR</span></h1>
+    <p>Watch how national military AI networks would see, decide and fight across four of today’s flashpoints on a real 3D Earth: <b>Russia–Ukraine</b> and <b>Iran vs Israel &amp; the US</b> (active conflicts), plus hypothetical escalations between <b>India and Pakistan along the LoC</b> and in the <b>Taiwan Strait</b> involving China, Taiwan, the US and Japan. Real equipment — S-400, Patriot, Iron Dome, Arrow, THAAD, Akash, HQ-9, Rafale, J-10C, F-35, J-20, carriers, submarines, Shahed and Harop drones — sits at public, approximate locations. <b>Tap any icon</b> to see how it is wired into its nation’s AI, what data it sends, how its decisions are scored and which orders it receives. Nuclear forces go on alert, but in every theatre humans keep the final decision.</p>
+    <div class="chips"><span>Russia – Ukraine</span><span>Iran vs Israel &amp; US</span><span>India – Pakistan (LoC)</span><span>Taiwan Strait · US · Japan</span><span>🛡 Layered air defence</span><span>🛰 Space &amp; cyber</span><span>☢ Nuclear threshold</span></div>
     <button id="btnSpectate" class="btn-spectate"><span>▶</span> SPECTATE</button>
-    <div class="fine">Fictional world, names and data — for education. Drag to rotate · pinch/scroll to zoom · the camera directs itself until you take over.</div>
+    <div class="fine">Hypothetical simulation for education. Equipment from public open-source reporting; locations are approximate (“notional” where not public). Outcomes are randomised — not predictions. Drag to rotate · pinch/scroll to zoom.</div>
   </div>
 </div>
 
 <!-- ================= HUD ================= -->
 <div id="hud">
   <div id="topbar">
-    <div class="brand"><b>TWO MINDS</b> AT WAR</div>
-    <div class="phase"><span id="phaseName">PHASE 1 · WATCH</span><span id="clock">T+00:00</span></div>
+    <div class="brand"><b>AI</b> AT WAR <span id="clock">T+00:00</span></div>
+    <nav id="thBar"></nav>
     <div id="esc" data-level="1" title="Escalation level"><small>ESCALATION</small><div><i></i><i></i><i></i><i></i><i></i></div><span id="escLabel">STABLE</span></div>
     <div class="ctrls">
       <button id="btnPause" class="cb" title="Pause / play">❚❚</button>
@@ -61,20 +59,7 @@
       <button id="btnRestart" class="cb" title="Restart">↺</button>
     </div>
   </div>
-  <div id="phaseBanner"><span id="phaseDesc"></span></div>
-
-  <div class="fcard" data-side="A">
-    <div class="fh"><span class="ai">AEGIS</span><span class="nm">AURELION FEDERATION</span></div>
-    <div class="fd">Central brain · human-on-the-loop</div>
-    <div class="fg"><div><b data-k="dps">0</b><small>decisions/s</small></div><div><b data-k="tracks">0</b><small>tracks</small></div><div><b data-k="int">0/0</b><small>intercepts</small></div><div><b data-k="fired">0</b><small>fired</small></div><div><b data-k="alive">0</b><small>units</small></div></div>
-    <div class="obj"><small>Archipelago control <em data-k="objv">50%</em></small><div><i data-k="obj"></i></div></div>
-  </div>
-  <div class="fcard" data-side="K">
-    <div class="fh"><span class="ai">HYDRA</span><span class="nm">KHARVOS DOMINION</span></div>
-    <div class="fd">Swarm brain · high autonomy</div>
-    <div class="fg"><div><b data-k="dps">0</b><small>decisions/s</small></div><div><b data-k="tracks">0</b><small>tracks</small></div><div><b data-k="int">0/0</b><small>intercepts</small></div><div><b data-k="fired">0</b><small>fired</small></div><div><b data-k="alive">0</b><small>units</small></div></div>
-    <div class="obj"><small>Archipelago control <em data-k="objv">50%</em></small><div><i data-k="obj"></i></div></div>
-  </div>
+  <div id="thCard"><button id="thCardToggle" title="Collapse">▾</button><div id="thCardBody"></div></div>
 
   <div id="layers" class="pop">
     <h6>MAP LAYERS</h6>
@@ -83,20 +68,20 @@
     <label><input type="checkbox" data-layer="coverage" checked> Air-defence bubbles</label>
     <label><input type="checkbox" data-layer="jamming" checked> Jamming fields</label>
     <label><input type="checkbox" data-layer="sensors" checked> Satellite sensor cones</label>
-    <label><input type="checkbox" data-layer="belief" checked> AI belief (decoys)</label>
+    <label><input type="checkbox" data-layer="borders" checked> National borders</label>
     <label><input type="checkbox" data-layer="labels" checked> Icons &amp; labels</label>
   </div>
   <div id="legend" class="pop"><h6>LEGEND</h6><div id="legendBody"></div></div>
 
   <div id="alerts"></div>
-  <div id="nukePanel"></div>
-
+  
   <div id="feedWrap">
     <div class="fw-h"><span>● LIVE AI FEED</span><button id="feedToggle">▾</button></div>
     <div id="feed"></div>
   </div>
 
-  <div id="timeline"><div id="tlMarks"></div><div class="tl-track"><i id="tlFill"></i></div></div>
+  <div id="timeline"><div id="tlMarks"></div><i id="tlFill"></i></div>
+  <div id="disclaimer">Hypothetical · public &amp; approximate data · not a forecast</div>
 
   <aside id="inspector">
     <div class="ins-top">
@@ -118,7 +103,7 @@
   <div id="debrief">
     <div class="panel-glass wide">
       <div class="kicker"><span class="dot"></span> AFTER-ACTION REVIEW</div>
-      <h2>Debrief: two AIs, one war</h2>
+      <h2>Debrief: AI across four theatres</h2>
       <div id="debriefBody"></div>
       <div class="db-btns"><button class="btn-spectate small" onclick="document.getElementById('btnRestart').click()">↺ REPLAY</button><button class="btn-ghost" onclick="document.getElementById('debrief').classList.remove('show')">KEEP EXPLORING</button></div>
     </div>
@@ -136,9 +121,10 @@
     'lib/three/addons/postprocessing/OutputPass.js', 'lib/three/addons/postprocessing/ShaderPass.js', 'lib/three/addons/postprocessing/MaskPass.js', 'lib/three/addons/postprocessing/Pass.js',
     'lib/three/addons/shaders/CopyShader.js', 'lib/three/addons/shaders/LuminosityHighPassShader.js', 'lib/three/addons/shaders/OutputShader.js',
     'lib/bootstrap/bootstrap.bundle.min.js',
+    'assets/earth_day_4096.jpg', 'assets/earth_night_4096.jpg', 'assets/earth_bump_roughness_clouds_4096.jpg', 'assets/earth_normal_2048.jpg', 'assets/borders.json',
     'js/terrain.js', 'js/data.js', 'js/world.js', 'js/units.js', 'js/fx.js', 'js/sim.js', 'js/ui.js', 'js/main.js',
   ];
-  const EST = { 'lib/three/three.module.min.js': 691648, 'lib/bootstrap/bootstrap.bundle.min.js': 80721 };
+  const EST = { 'lib/three/three.module.min.js': 691648, 'lib/bootstrap/bootstrap.bundle.min.js': 80721, 'assets/earth_day_4096.jpg': 473093, 'assets/earth_night_4096.jpg': 267061, 'assets/earth_bump_roughness_clouds_4096.jpg': 1508389, 'assets/earth_normal_2048.jpg': 336774, 'assets/borders.json': 965432 };
   const fill = document.getElementById('ldFill'), pctEl = document.getElementById('ldPct'), etaEl = document.getElementById('ldEta');
   const st = document.getElementById('ldStatus'), by = document.getElementById('ldBytes');
   const t0 = performance.now();
@@ -172,17 +158,17 @@
         for (;;) {
           const { done, value } = await rd.read(); if (done) break;
           loaded += value.length;
-          set(Math.min(0.4, loaded / total * 0.4), `Downloading ${f.split('/').pop()}…`);
+          set(Math.min(0.5, loaded / total * 0.5), `Downloading ${f.split('/').pop()}…`);
           by.textContent = `${(loaded / 1048576).toFixed(2)} MB of ~${(total / 1048576).toFixed(2)} MB`;
         }
       } catch (e) { loaded += EST[f] || 15000; }
     }));
-    set(0.4, 'Assets downloaded — compiling engine…');
+    set(0.5, 'Assets downloaded — compiling engine…');
   }
   function addScript(src) { return new Promise(r => { const s = document.createElement('script'); s.src = src; s.onload = r; s.onerror = r; document.body.appendChild(s); }); }
 
   download().then(() => addScript('lib/bootstrap/bootstrap.bundle.min.js')).then(() => import('./js/main.js')).then(async (m) => {
-    const app = await m.start((label, p) => set(0.4 + p * 0.58, label));
+    const app = await m.start((label, p) => set(0.5 + p * 0.48, label));
     set(1, 'All systems online.');
     by.textContent = '';
     setTimeout(() => {

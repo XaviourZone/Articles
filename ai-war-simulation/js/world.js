@@ -1,184 +1,193 @@
 import * as THREE from 'three';
-import { R, TEX_W, TEX_H, generate, latLonToUnit, fbm, BLOBS } from './terrain.js';
-import { CITIES } from './data.js';
-
-export const tmpV = new THREE.Vector3();
+import { R, latLonToUnit, setLandMask } from './terrain.js';
+import { NATIONS, LINES, PLACES } from './data.js';
 
 export function llToVec(lat, lon, alt = 0, out = new THREE.Vector3()) {
   const u = latLonToUnit(lat, lon);
   return out.set(u[0], u[1], u[2]).multiplyScalar(R + alt);
 }
 
-function lerp(a, b, t) { return a + (b - a) * t; }
-function mix(c1, c2, t) { return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)]; }
+const NATION_LABEL = { UKR: [49.2, 31.0], RUS: [55.5, 44.0], ISR: [30.6, 34.6], IRN: [32.2, 55.0], YEM: [15.8, 46.5], IND: [23.5, 79.0], PAK: [29.2, 68.8], CHN: [33.0, 106.0], TWN: [23.4, 121.2], USA: [39.0, -98.0], JPN: [37.0, 139.5] };
 
-const sleep = () => new Promise(r => setTimeout(r, 0));
+export function textSprite(text, color, size = 1, sub = '', font = 700) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+  g.font = `${font} 52px "Rajdhani","Segoe UI",sans-serif`; g.textAlign = 'center'; g.fillStyle = color;
+  g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 10; g.fillText(text, 256, 60);
+  if (sub) { g.font = '500 26px "Rajdhani",sans-serif'; g.fillStyle = 'rgba(220,235,255,.8)'; g.fillText(sub, 256, 100); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  s.scale.set(8 * size, 2 * size, 1);
+  return s;
+}
 
-function starTex() { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'); const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); }
+export async function buildWorld(scene, progress, renderer) {
+  const mgr = new THREE.LoadingManager();
+  mgr.onProgress = (url, a, b) => progress(`Loading Earth imagery (${a}/${b})…`, (a / b) * 0.55);
+  const tl = new THREE.TextureLoader(mgr);
+  const load = (u) => new Promise((res, rej) => tl.load(u, res, undefined, rej));
+  const [day, night, brc, nrm] = await Promise.all([
+    load('assets/earth_day_4096.jpg'), load('assets/earth_night_4096.jpg'),
+    load('assets/earth_bump_roughness_clouds_4096.jpg'), load('assets/earth_normal_2048.jpg'),
+  ]);
+  day.colorSpace = THREE.SRGBColorSpace; night.colorSpace = THREE.SRGBColorSpace;
+  const aniso = renderer.capabilities.getMaxAnisotropy();
+  for (const t of [day, night, brc, nrm]) t.anisotropy = Math.min(8, aniso);
+  setLandMask(brc.image);
 
-export async function buildWorld(scene, progress) {
-  progress('Generating continents of Terra Nova…', 0);
-  const { height, owner } = await generate(p => progress('Generating continents of Terra Nova…', p * 0.45));
+  progress('Loading national borders…', 0.58);
+  const borders = await (await fetch('assets/borders.json')).json();
 
-  // ---- paint textures at 2x resolution with bilinear height ----
-  const W = TEX_W * 2, H = TEX_H * 2;
-  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-  const cCol = mk(), cEm = mk(), cBump = mk(), cRough = mk();
-  const gCol = cCol.getContext('2d'), gEm = cEm.getContext('2d'), gBump = cBump.getContext('2d'), gRough = cRough.getContext('2d');
-  const iCol = gCol.createImageData(W, H), iEm = gEm.createImageData(W, H), iBump = gBump.createImageData(W, H), iRough = gRough.createImageData(W, H);
-
-  const hAt = (x, y) => {
-    const gx = (x / W) * TEX_W - 0.5, gy = (y / H) * TEX_H - 0.5;
-    let x0 = Math.floor(gx), y0 = Math.floor(gy); const fx = gx - x0, fy = gy - y0;
-    y0 = Math.max(0, Math.min(TEX_H - 2, y0));
-    const xa = ((x0 % TEX_W) + TEX_W) % TEX_W, xb = (xa + 1) % TEX_W;
-    const a = height[y0 * TEX_W + xa], b = height[y0 * TEX_W + xb], c = height[(y0 + 1) * TEX_W + xa], d = height[(y0 + 1) * TEX_W + xb];
-    return lerp(lerp(a, b, fx), lerp(c, d, fx), fy);
+  // ---- belligerent tint overlay ----
+  progress('Painting nations at war…', 0.64);
+  const TW = 2048, TH = 1024;
+  const tc = document.createElement('canvas'); tc.width = TW; tc.height = TH; const tg = tc.getContext('2d');
+  const drawRing = (pts, shift) => {
+    tg.beginPath();
+    let prev = null, off = 0;
+    for (let i = 0; i < pts.length; i += 2) {
+      let lon = pts[i] + off; const lat = pts[i + 1];
+      if (prev != null && Math.abs(lon - prev) > 180) { off += lon > prev ? -360 : 360; lon = pts[i] + off; }
+      prev = lon;
+      const x = ((lon + shift + 180) / 360) * TW, y = ((90 - lat) / 180) * TH;
+      if (i === 0) tg.moveTo(x, y); else tg.lineTo(x, y);
+    }
+    tg.closePath(); tg.fill();
   };
-  const tint = { 0: [0, 0, 0], 1: [0.10, 0.35, 0.75], 2: [0.75, 0.18, 0.12], 3: [0.8, 0.6, 0.15] };
-
-  for (let y = 0; y < H; y++) {
-    const lat = 90 - ((y + 0.5) / H) * 180;
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      const h = hAt(x, y) + (Math.random() - 0.5) * 0.015;
-      const o = owner[Math.floor(y / 2) * TEX_W + Math.floor(x / 2)];
-      let col, em = [0, 0, 0], rough;
-      if (h <= 0) {
-        const d = Math.min(1, -h / 0.35);
-        col = mix([34, 104, 140], [8, 34, 66], Math.pow(d, 0.6));
-        if (h > -0.025) { em = [20, 120, 160]; col = mix(col, [40, 130, 160], 0.6); }
-        rough = 165;
-      } else {
-        const e = Math.min(1, h / 0.85);
-        if (e < 0.18) col = mix([62, 92, 58], [78, 98, 60], e / 0.18);
-        else if (e < 0.5) col = mix([78, 98, 60], [104, 86, 62], (e - 0.18) / 0.32);
-        else if (e < 0.78) col = mix([104, 86, 62], [126, 122, 118], (e - 0.5) / 0.28);
-        else col = mix([126, 122, 118], [230, 236, 240], (e - 0.78) / 0.22);
-        if (Math.abs(lat) > 66) col = mix(col, [225, 232, 240], 0.85);
-        const t = tint[o];
-        col = [col[0] * (1 - 0.25) + t[0] * 255 * 0.25 + 10, col[1] * 0.75 + t[1] * 255 * 0.25 + 10, col[2] * 0.75 + t[2] * 255 * 0.25 + 10];
-        if (h < 0.02 && o > 0) em = [t[0] * 255, t[1] * 255, t[2] * 255];
-        rough = 235;
-      }
-      // lat/lon grid
-      const lon = ((x + 0.5) / W) * 360 - 180;
-      const gl = Math.abs(((lat + 90) % 15) - 7.5) > 7.35 || Math.abs(((lon + 180) % 15) - 7.5) > 7.35;
-      if (gl) em = [em[0] + 8, em[1] + 40, em[2] + 55];
-      iCol.data[i] = col[0]; iCol.data[i + 1] = col[1]; iCol.data[i + 2] = col[2]; iCol.data[i + 3] = 255;
-      iEm.data[i] = em[0]; iEm.data[i + 1] = em[1]; iEm.data[i + 2] = em[2]; iEm.data[i + 3] = 255;
-      const bv = Math.max(0, Math.min(255, h > 0 ? 60 + h * 220 : 40));
-      iBump.data[i] = iBump.data[i + 1] = iBump.data[i + 2] = bv; iBump.data[i + 3] = 255;
-      iRough.data[i] = iRough.data[i + 1] = iRough.data[i + 2] = rough; iRough.data[i + 3] = 255;
-    }
-    if ((y & 63) === 63) { progress('Painting terrain, oceans & borders…', 0.45 + (y / H) * 0.25); await sleep(); }
+  for (const c of borders) {
+    const n = NATIONS[c.i] ? c.i : null; if (!n) continue;
+    tg.fillStyle = NATIONS[n].color;
+    for (const r of c.r) for (const sh of [-360, 0, 360]) drawRing(r, sh);
   }
-  gCol.putImageData(iCol, 0, 0); gEm.putImageData(iEm, 0, 0); gBump.putImageData(iBump, 0, 0); gRough.putImageData(iRough, 0, 0);
+  const tint = new THREE.CanvasTexture(tc); tint.colorSpace = THREE.SRGBColorSpace;
 
-  // city lights in emissive map
-  for (const c of CITIES) {
-    const cx = ((c.lon + 180) / 360) * W, cy = ((90 - c.lat) / 180) * H;
-    for (let k = 0; k < 140; k++) {
-      const r = Math.pow(Math.random(), 2) * 16 * (c.pop / 5 + 0.6);
-      const a = Math.random() * Math.PI * 2;
-      gEm.fillStyle = `rgba(255,${190 + Math.random() * 50},${120 + Math.random() * 60},${0.5 + Math.random() * 0.5})`;
-      gEm.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, 1.6, 1.6);
-    }
-  }
-
-  const texCol = new THREE.CanvasTexture(cCol); texCol.colorSpace = THREE.SRGBColorSpace; texCol.anisotropy = 8;
-  const texEm = new THREE.CanvasTexture(cEm); texEm.colorSpace = THREE.SRGBColorSpace;
-  const texBump = new THREE.CanvasTexture(cBump);
-  const texRough = new THREE.CanvasTexture(cRough);
-
-  const globeMat = new THREE.MeshStandardMaterial({
-    map: texCol, emissiveMap: texEm, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0.9,
-    bumpMap: texBump, bumpScale: 2.2, roughnessMap: texRough, roughness: 1, metalness: 0.05,
+  // ---- Earth shader ----
+  progress('Compiling Earth shaders…', 0.7);
+  const sunDir = new THREE.Vector3(1, 0.4, 0.6).normalize();
+  const earthMat = new THREE.ShaderMaterial({
+    uniforms: { day: { value: day }, night: { value: night }, brc: { value: brc }, nrm: { value: nrm }, tint: { value: tint }, sun: { value: sunDir }, tintAmt: { value: 0.2 }, time: { value: 0 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+      void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 wp=modelMatrix*vec4(position,1.); vP=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+    fragmentShader: `uniform sampler2D day, night, brc, nrm, tint; uniform vec3 sun; uniform float tintAmt; uniform float time;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vP;
+      void main(){
+        vec3 N0=normalize(vN);
+        vec3 q0=dFdx(vP), q1=dFdy(vP); vec2 s0=dFdx(vUv), s1=dFdy(vUv);
+        vec3 T=normalize(q0*s1.t-q1*s0.t+1e-6); vec3 B=normalize(-q0*s1.s+q1*s0.s+1e-6);
+        vec3 mn=texture2D(nrm,vUv).xyz*2.0-1.0; mn.xy*=0.55;
+        vec3 N=normalize(mat3(T,B,N0)*normalize(mn));
+        N=normalize(mix(N0,N,0.6)); if(dot(N,N0)<0.75) N=N0;
+        vec3 V=normalize(cameraPosition-vP);
+        float ndl=dot(N,sun), ndl0=dot(N0,sun);
+        vec4 m=texture2D(brc,vUv);
+        float land=smoothstep(0.35,0.6,m.g);
+        vec3 d=texture2D(day,vUv).rgb;
+        float lit=smoothstep(-0.18,0.35,ndl0);
+        vec3 col=d*(0.04+0.92*max(ndl,0.0)*lit);
+        vec3 nl=texture2D(night,vUv).rgb;
+        col+=nl*vec3(1.0,0.82,0.55)*2.0*smoothstep(0.12,-0.28,ndl0);
+        float spec=pow(max(dot(reflect(-sun,N0),V),0.0),38.0)*(1.0-land)*lit;
+        col+=vec3(1.0,0.92,0.75)*spec*0.35;
+        float fr=pow(1.0-max(dot(N0,V),0.0),3.0);
+        col+=vec3(0.25,0.55,1.0)*fr*(0.4*lit+0.05);
+        vec4 tn=texture2D(tint,vUv);
+        float pulse=0.85+0.15*sin(time*1.4);
+        col=mix(col, tn.rgb*(0.2+0.8*lit)*0.9+col*0.45, tn.a*tintAmt*pulse);
+        col+=tn.rgb*tn.a*0.035*(1.0-lit);
+        gl_FragColor=vec4(col,1.0);
+      }`,
   });
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(R, 160, 120), globeMat);
-  globe.name = 'globe';
-  scene.add(globe);
-
-  // ---- atmosphere ----
-  progress('Rendering atmosphere & clouds…', 0.72);
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.13, 96, 64), new THREE.ShaderMaterial({
-    side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { c: { value: new THREE.Color(0x3fa9ff) } },
-    vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vP=mv.xyz; gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `uniform vec3 c; varying vec3 vN; varying vec3 vP; void main(){ float i=pow(max(0.0,0.68-dot(vN,normalize(-vP))),3.0); gl_FragColor=vec4(c, clamp(i*0.9,0.,1.)); }`,
-  }));
-  scene.add(atmo);
-  const rim = new THREE.Mesh(new THREE.SphereGeometry(R * 1.004, 96, 64), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { c: { value: new THREE.Color(0x56c8ff) } },
-    vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.); vP=mv.xyz; gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `uniform vec3 c; varying vec3 vN; varying vec3 vP; void main(){ float f=1.0-max(dot(vN,normalize(-vP)),0.0); gl_FragColor=vec4(c, pow(f,6.0)*0.4); }`,
-  }));
-  scene.add(rim);
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(R, 256, 192), earthMat);
+  globe.name = 'globe'; scene.add(globe);
 
   // ---- clouds ----
-  const CW = 1024, CH = 512;
-  const cc = document.createElement('canvas'); cc.width = CW; cc.height = CH;
-  const cg = cc.getContext('2d'); const ci = cg.createImageData(CW, CH);
-  for (let y = 0; y < CH; y++) {
-    const lat = 90 - ((y + 0.5) / CH) * 180;
-    for (let x = 0; x < CW; x++) {
-      const lon = ((x + 0.5) / CW) * 360 - 180;
-      const u = latLonToUnit(lat, lon);
-      const n = fbm(u[0] * 3 + 50, u[1] * 5 + 20, u[2] * 3 + 9, 5);
-      const a = Math.max(0, (n - 0.52) * 3.2);
-      const i = (y * CW + x) * 4;
-      ci.data[i] = ci.data[i + 1] = ci.data[i + 2] = 255; ci.data[i + 3] = Math.min(255, a * 255);
-    }
-    if ((y & 63) === 63) { progress('Rendering atmosphere & clouds…', 0.72 + (y / CH) * 0.12); await sleep(); }
-  }
-  cg.putImageData(ci, 0, 0);
-  const cloudTex = new THREE.CanvasTexture(cc); cloudTex.colorSpace = THREE.SRGBColorSpace;
-  const clouds = new THREE.Mesh(new THREE.SphereGeometry(R + 1.2, 96, 64), new THREE.MeshStandardMaterial({
-    map: cloudTex, transparent: true, opacity: 0.32, depthWrite: false, roughness: 1,
+  const cloudMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { brc: { value: brc }, sun: { value: sunDir }, op: { value: 0.36 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform sampler2D brc; uniform vec3 sun; uniform float op; varying vec2 vUv; varying vec3 vN;
+      void main(){ float c=texture2D(brc,vUv).b; float l=smoothstep(-0.2,0.4,dot(normalize(vN),sun)); c=smoothstep(0.25,0.9,c);
+        gl_FragColor=vec4(vec3(1.0)*(0.06+0.95*l), c*op*(0.2+0.8*l)); }`,
+  });
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(R + 0.45, 160, 120), cloudMat);
+  clouds.renderOrder = 1; scene.add(clouds);
+
+  // ---- atmosphere ----
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.035, 128, 96), new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { sun: { value: sunDir } },
+    vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vN=normalize(mat3(modelMatrix)*normal); vec4 wp=modelMatrix*vec4(position,1.); vP=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+    fragmentShader: `uniform vec3 sun; varying vec3 vN; varying vec3 vP;
+      void main(){ vec3 V=normalize(cameraPosition-vP); float i=pow(1.0-abs(dot(vN,V)),2.4);
+        float l=smoothstep(-0.4,0.5,dot(normalize(vP),sun));
+        gl_FragColor=vec4(vec3(0.3,0.62,1.0)*(0.15+1.0*l), i*(0.15+0.85*l)); }`,
   }));
-  clouds.renderOrder = 2;
-  scene.add(clouds);
+  scene.add(atmo);
 
   // ---- stars ----
-  progress('Placing star field…', 0.86);
-  const sg = new THREE.BufferGeometry(); const N = 5000;
-  const sp = new Float32Array(N * 3), sc = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) {
-    const v = new THREE.Vector3().randomDirection().multiplyScalar(1400 + Math.random() * 900);
-    sp.set([v.x, v.y, v.z], i * 3);
-    const t = Math.random(); const c = new THREE.Color().setHSL(0.55 + t * 0.12, 0.4, 0.6 + Math.random() * 0.4);
-    sc.set([c.r, c.g, c.b], i * 3);
+  progress('Placing star field…', 0.76);
+  const sc = document.createElement('canvas'); sc.width = sc.height = 32; const sg2 = sc.getContext('2d');
+  const gr = sg2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  sg2.fillStyle = gr; sg2.fillRect(0, 0, 32, 32);
+  const sgeo = new THREE.BufferGeometry(); const NS = 7000; const sp = new Float32Array(NS * 3), scol = new Float32Array(NS * 3);
+  for (let i = 0; i < NS; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(1600 + Math.random() * 900); sp.set([v.x, v.y, v.z], i * 3); const c = new THREE.Color().setHSL(0.55 + Math.random() * 0.15, 0.35, 0.55 + Math.random() * 0.45); scol.set([c.r, c.g, c.b], i * 3); }
+  sgeo.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sgeo.setAttribute('color', new THREE.BufferAttribute(scol, 3));
+  scene.add(new THREE.Points(sgeo, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })));
+
+  // ---- borders ----
+  progress('Drawing borders…', 0.8);
+  const posAll = [], posWar = [], colWar = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const c of borders) {
+    const col = NATIONS[c.i] ? new THREE.Color(NATIONS[c.i].color) : null;
+    for (const r of c.r) {
+      for (let i = 0; i < r.length - 2; i += 2) {
+        if (Math.abs(r[i] - r[i + 2]) > 180) continue;
+        llToVec(r[i + 1], r[i], 0.06, a); llToVec(r[i + 3], r[i + 2], 0.06, b);
+        if (col) { posWar.push(a.x, a.y, a.z, b.x, b.y, b.z); colWar.push(col.r, col.g, col.b, col.r, col.g, col.b); }
+        else posAll.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      }
+    }
   }
-  sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
-  const stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 2.4, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.9, map: starTex(), depthWrite: false }));
-  scene.add(stars);
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(posAll, 3));
+  const bordersAll = new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: 0xbcd7ee, transparent: true, opacity: 0.26, depthWrite: false }));
+  scene.add(bordersAll);
+  const bw = new THREE.BufferGeometry(); bw.setAttribute('position', new THREE.Float32BufferAttribute(posWar, 3)); bw.setAttribute('color', new THREE.Float32BufferAttribute(colWar, 3));
+  const bordersWar = new THREE.LineSegments(bw, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+  scene.add(bordersWar);
 
-  // ---- orbit rings (decorative) ----
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0x2a6f9a, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false });
-  const ring1 = new THREE.Mesh(new THREE.RingGeometry(R * 1.29, R * 1.292, 256), ringMat);
-  ring1.rotation.x = Math.PI / 2; scene.add(ring1);
+  // ---- front lines / boundaries ----
+  progress('Drawing front lines & the Line of Control…', 0.84);
+  const lines = [];
+  for (const L of LINES) {
+    const pts = L.pts.map(([la, lo]) => llToVec(la, lo, 0.08));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const geo = new THREE.TubeGeometry(curve, pts.length * 12, 0.06, 6, false);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { c: { value: new THREE.Color(L.color) }, t: { value: 0 }, dash: { value: L.dash ? 1 : 0 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `uniform vec3 c; uniform float t; uniform float dash; varying vec2 vUv;
+        void main(){ float s=fract(vUv.x*40.0-t*0.6); float d=dash>0.5?step(0.45,s):1.0; float pulse=0.6+0.4*smoothstep(0.0,0.15,fract(vUv.x*6.0-t*0.25));
+          gl_FragColor=vec4(c*1.8*pulse, d*0.95); }`,
+    });
+    const m = new THREE.Mesh(geo, mat); scene.add(m); lines.push(m);
+    const mid = L.pts[Math.floor(L.pts.length / 2)];
+    const lab = textSprite(L.name, '#' + new THREE.Color(L.color).getHexString(), 0.5, '', 600);
+    lab.position.copy(llToVec(mid[0] + 0.5, mid[1] - 1.4, 1.2)); lab.userData.normal = lab.position.clone().normalize();
+    scene.add(lab); lines.push(lab);
+  }
 
-  // ---- region labels ----
+  // ---- labels ----
   const labels = new THREE.Group(); scene.add(labels);
-  const addLabel = (text, lat, lon, color, size = 1, sub = '') => {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
-    g.font = '700 54px "Rajdhani", "Segoe UI", sans-serif'; g.textAlign = 'center'; g.fillStyle = color;
-    g.shadowColor = color; g.shadowBlur = 14; g.fillText(text, 256, 62);
-    if (sub) { g.font = '500 26px "Rajdhani", sans-serif'; g.shadowBlur = 0; g.fillStyle = 'rgba(220,235,255,.75)'; g.fillText(sub, 256, 104); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0.85 }));
-    s.position.copy(llToVec(lat, lon, 5)); s.scale.set(28 * size, 7 * size, 1);
-    s.userData.normal = s.position.clone().normalize();
-    labels.add(s);
-  };
-  addLabel('AURELION', 52, -60, '#6cc8ff', 1, 'Federation · AI: AEGIS');
-  addLabel('KHARVOS', 52, 60, '#ff7a6b', 1, 'Dominion · AI: HYDRA');
-  addLabel('MERIDIAN SEA', 28, 0, '#7fd8ff', 0.8, '');
-  addLabel('SHARD ARCHIPELAGO', -20, 0, '#ffd66b', 0.75, 'contested');
-  addLabel('AUSTRAL WASTES', -50, 10, '#b8c4d0', 0.65, 'neutral');
-  addLabel('SOLACE ISLES', 26, 168, '#b8c4d0', 0.6, 'neutral');
+  for (const [n, [la, lo]] of Object.entries(NATION_LABEL)) {
+    const s = textSprite(NATIONS[n].name.toUpperCase(), NATIONS[n].color, n === 'TWN' || n === 'ISR' ? 0.45 : n === 'RUS' || n === 'CHN' || n === 'USA' ? 1.6 : 0.9);
+    s.position.copy(llToVec(la, lo, 1.5)); s.userData.normal = s.position.clone().normalize(); labels.add(s);
+  }
+  for (const p of PLACES) {
+    const s = textSprite(p.name, '#9fd8ff', 0.5, '', 500); s.material.opacity = 0.7;
+    s.position.copy(llToVec(p.lat, p.lon, 0.8)); s.userData.normal = s.position.clone().normalize(); labels.add(s);
+  }
 
   progress('World ready', 0.9);
-  return { globe, clouds, atmo, stars, labels };
+  return { globe, clouds, atmo, labels, lines, sunDir, earthMat, bordersAll, bordersWar };
 }

@@ -1,46 +1,26 @@
-# Two Minds at War — AI War Simulation
+# AI at War — Real-World Defence AI Simulation
 
-An interactive 3D simulation of a **fictional** war between two nations on an invented planet, **Terra Nova**. Each nation's military is run by its own AI:
+An interactive 3D globe showing how national military AI networks would **sense, decide and fight** across four real flashpoints. It uses public, approximate data:
 
-| | **AEGIS** (Aurelion Federation) | **HYDRA** (Kharvos Dominion) |
+| Theatre | Sides | Status (Dec 2026) |
 |---|---|---|
-| Design | Central brain + regional edge nodes | Distributed swarm, peer-to-peer mesh |
-| Autonomy | Human-on-the-loop for every lethal order | Units act on local AI consensus |
-| Strength | Explainable, rejects spoofed data | Very fast, no single point of failure |
-| Weakness | Slower kill-chain, core is a target | Fooled by decoys, launch-on-warning risk |
+| Russia – Ukraine | Ukraine vs Russia | Active war |
+| Iran war | Israel + United States vs Iran + Houthis | Active since 28 Feb 2026; ceasefire since April, Hormuz incidents continue |
+| India – Pakistan (LoC) | India vs Pakistan | Hypothetical escalation |
+| Taiwan Strait & W. Pacific | Taiwan + United States + Japan vs China | Hypothetical |
 
-## What you see
-- A procedurally generated globe with two continents, the contested **Shard Archipelago** and the **Meridian Sea**. No real countries or places appear.
-- 140+ assets across command, space, sensors, air defence (dome interceptors, medium-range and long-range SAMs, BMD), the air force, navy, army, strike forces, nuclear forces and cyber units.
-- Live network links (direct, satellite, peer mesh, jammed, VLF), data pulses travelling up the network and order pulses travelling down.
-- 7 phases: Watch → Cyber & EW → Air & Missile → Naval → Archipelago land battle → Nuclear threshold → Ceasefire, followed by a debrief.
-- Tap any asset to open its inspector:
+**What you can do**
+- Real Earth (day/night imagery, terrain normals, clouds, atmosphere), real borders, nations at war tinted, and indicative front lines: the Ukraine front, the Line of Control, the Taiwan Strait median line and the Hormuz shipping lane.
+- About 330 assets with silhouette icons: S-400, Patriot, Iron Dome, Arrow, THAAD, Akash, HQ-9, Rafale, J-10C, F-35, J-20, carriers, submarines, Shahed and Harop drones, sea drones, rocket forces and strategic forces. All sit at public, city-level locations; anything marked "notional" has no public location.
+- Tap any icon to open six tabs:
   - **Overview**
-  - **Network:** the live chain to its node, AI core and human command
-  - **Decision:** objective weights, parameters and the last decision's inputs and score
-  - **Comms:** a live message log
-  - **Orders:** the orders it has received
+  - **Network:** the live chain to its national AI, the coalition link and human command
+  - **Decision:** objective weights, parameters and the last decision's score
+  - **Comms**
+  - **Orders**
   - **Pros/Cons**
+- Each theatre runs seven phases: Watch → Cyber & EW → Strike war → Air & sea → Front line → Nuclear threshold (alerts only, **never launched**) → De-escalation.
 
-## Controls
-Drag to rotate · scroll or pinch to zoom · 🎥 toggles the auto camera director · 1×/2×/4× sets the speed · ◫ shows the map layers · ? opens the legend.
+**Disclaimer:** this is a hypothetical, educational simulation. Combat outcomes are randomised and are not predictions. The AI names refer to real public programmes (CJADC2, IACCS, Akashteer, JADGE, Delta, NTsUO); their behaviour here is illustrative.
 
-## Tech
-Plain HTML/CSS/ES modules, with **Three.js r170** (OrbitControls, UnrealBloom) and **Bootstrap 5.3** vendored in `lib/`. There is no build step. Serve the folder statically; opening it via `file://` won't work, because ES modules need a server.
-
-```
-ai-war-simulation/
-├── index.html        loader (real download progress + ETA), intro panel, HUD
-├── css/style.css
-├── js/terrain.js     procedural planet (noise, continents, land mask)
-├── js/world.js       globe textures, atmosphere, clouds, stars, labels
-├── js/data.js        factions, equipment catalog, order of battle, phases
-├── js/units.js       procedural 3D models, icons, coverage domes, jammers
-├── js/fx.js          particles, explosions, shockwaves, nuclear effects, trails
-├── js/sim.js         AI engines, comms network, engagements, scripted beats
-├── js/ui.js          HUD, inspector tabs, alerts, debrief
-├── js/main.js        renderer, camera director, picking, loop
-└── lib/              three.js + bootstrap (MIT)
-```
-
-*All names, stats and events are illustrative and simplified for education.*
+**Tech:** plain ES modules with Three.js r170 (custom Earth shader, bloom) and Bootstrap 5.3, all vendored in `lib/`. There is no build step. Earth textures come from the three.js examples and borders from Natural Earth (public domain). Serve the folder statically.
