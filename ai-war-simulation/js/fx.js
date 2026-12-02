@@ -89,7 +89,7 @@ export class FX {
     s.position.copy(pos); s.scale.setScalar(size * 0.3); this.scene.add(s);
     this.flashes.push({ s, t: 0, dur, size });
   }
-  decal(pos, radius, color = 0x050505, opacity = 0.75, glow = true) {
+  decal(pos, radius, color = 0x0a0806, opacity = 0.45, glow = true) {
     const n = pos.clone().normalize();
     const m = new THREE.Mesh(this.discGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.position.copy(n.clone().multiplyScalar(R + 0.06)); m.quaternion.copy(this.tangentFrame(n)); m.scale.setScalar(radius);
@@ -116,7 +116,7 @@ export class FX {
     this.burst(pos, scale);
     if (ground) {
       this.ring(pos, 0xffb36b, 1.6 * scale, 0.9);
-      this.decal(pos, 0.5 * scale);
+      this.decal(pos, 0.22 * scale);
       this.emitters.push({ pos: pos.clone(), t: 0, dur: 18 + Math.random() * 10, rate: 3 * scale, scale, fire: true });
     }
   }

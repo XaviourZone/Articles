@@ -1,22 +1,22 @@
 import * as THREE from 'three';
-import { FACTIONS, TYPES } from './data.js';
+import { NATIONS, TYPES } from './data.js';
 import { R } from './terrain.js';
 
 // ---------- shared materials ----------
 const MAT = {};
-function mats(side) {
-  if (MAT[side]) return MAT[side];
-  const f = FACTIONS[side];
-  const base = new THREE.Color(side === 'A' ? 0x5d7486 : 0x7a5f56);
-  MAT[side] = {
-    hull: new THREE.MeshStandardMaterial({ color: base, roughness: 0.6, metalness: 0.5 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x23292f, roughness: 0.7, metalness: 0.4 }),
-    accent: new THREE.MeshStandardMaterial({ color: f.color, emissive: f.color, emissiveIntensity: 1.4, roughness: 0.4 }),
-    glow: new THREE.MeshBasicMaterial({ color: f.color, transparent: true, opacity: 0.9 }),
+function mats(nation) {
+  if (MAT[nation]) return MAT[nation];
+  const col = new THREE.Color(NATIONS[nation].color);
+  const base = new THREE.Color(0x66717c).lerp(col, 0.18);
+  MAT[nation] = {
+    hull: new THREE.MeshStandardMaterial({ color: base, roughness: 0.55, metalness: 0.55 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x252b31, roughness: 0.7, metalness: 0.4 }),
+    accent: new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.6, roughness: 0.4 }),
+    glow: new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 }),
     deck: new THREE.MeshStandardMaterial({ color: 0x3a4148, roughness: 0.9 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x2a9fd6, emissiveIntensity: 0.8, roughness: 0.1, metalness: 0.9 }),
   };
-  return MAT[side];
+  return MAT[nation];
 }
 export const WRECK = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 1, emissive: 0x220800, emissiveIntensity: 0.6 });
 
@@ -218,6 +218,34 @@ const BUILD = {
     const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), m.accent); dish.position.y = -0.6; dish.rotation.x = Math.PI; g.add(dish);
     return g;
   },
+  fac(m) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const b = BUILD.ship(m, 0.7, 0.2, (h) => { const c = box(0.1, 0.1, 0.18, m.hull); c.position.y = 0.15; h.add(c); }); b.position.set((i - 1) * 0.35, 0, -Math.abs(i - 1) * 0.3); g.add(b); }
+    return g;
+  },
+  usv(m) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.5, 6), m.dark); b.rotation.x = Math.PI / 2; b.position.set((i - 1) * 0.3, 0.03, -Math.abs(i - 1) * 0.25); g.add(b); const l = box(0.04, 0.03, 0.04, m.accent); l.position.set((i - 1) * 0.3, 0.1, -Math.abs(i - 1) * 0.25); g.add(l); }
+    return g;
+  },
+  owa(m) {
+    const g = BUILD.launcherTruck(m, 0, 0, 1.0);
+    const rail = box(0.08, 0.06, 1.2, m.dark); rail.position.set(0, 0.45, -0.1); rail.rotation.x = -0.35; g.add(rail);
+    const dr = new THREE.Shape(); dr.moveTo(0, 0.3); dr.lineTo(0.3, -0.2); dr.lineTo(-0.3, -0.2); dr.closePath();
+    const d = new THREE.Mesh(new THREE.ShapeGeometry(dr), m.accent); d.rotation.x = -Math.PI / 2 - 0.35; d.position.set(0, 0.62, 0.15); g.add(d);
+    return g;
+  },
+  laser(m) {
+    const g = BUILD.launcherTruck(m, 0, 0, 1.2);
+    const tur = cyl(0.22, 0.25, 0.25, m.hull, 12); tur.position.y = 0.45; g.add(tur);
+    const lens = cyl(0.12, 0.12, 0.4, m.glass, 12); lens.rotation.x = Math.PI / 2.6; lens.position.set(0, 0.7, 0.1); g.add(lens);
+    return g;
+  },
+  cyber(m) {
+    const g = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const r = box(0.3, 1 + i * 0.2, 0.3, m.hull); r.position.set(-0.4 + i * 0.4, 0.5 + i * 0.1, 0); g.add(r); const st = box(0.31, 0.05, 0.31, m.accent); st.position.set(-0.4 + i * 0.4, 0.8 + i * 0.2, 0); g.add(st); }
+    return g;
+  },
   city(m) {
     const g = new THREE.Group();
     const cm = new THREE.MeshStandardMaterial({ color: 0x8aa0b0, emissive: 0xffcc80, emissiveIntensity: 0.35, roughness: 0.6 });
@@ -230,35 +258,78 @@ const BUILD = {
   },
 };
 
-// ---------- icon sprites ----------
+// ---------- silhouette icons ----------
+function P(g, fn) { g.beginPath(); fn(); }
+const SIL = {
+  jet(g) { P(g, () => { g.moveTo(0, -30); g.lineTo(5, -14); g.lineTo(5, -4); g.lineTo(28, 10); g.lineTo(28, 15); g.lineTo(5, 9); g.lineTo(4, 20); g.lineTo(12, 26); g.lineTo(12, 29); g.lineTo(0, 26); g.lineTo(-12, 29); g.lineTo(-12, 26); g.lineTo(-4, 20); g.lineTo(-5, 9); g.lineTo(-28, 15); g.lineTo(-28, 10); g.lineTo(-5, -4); g.lineTo(-5, -14); g.closePath(); }); g.fill(); },
+  bomber(g) { P(g, () => { g.moveTo(0, -22); g.lineTo(32, 12); g.lineTo(26, 18); g.lineTo(16, 12); g.lineTo(8, 18); g.lineTo(0, 12); g.lineTo(-8, 18); g.lineTo(-16, 12); g.lineTo(-26, 18); g.lineTo(-32, 12); g.closePath(); }); g.fill(); },
+  awacs(g) { SIL.jet(g); g.save(); g.globalCompositeOperation = 'destination-out'; P(g, () => g.arc(0, 4, 11, 0, 7)); g.fill(); g.restore(); P(g, () => g.arc(0, 4, 9, 0, 7)); g.lineWidth = 4; g.stroke(); P(g, () => { g.moveTo(-9, 4); g.lineTo(9, 4); }); g.stroke(); },
+  drone(g) { P(g, () => { g.rect(-3, -22, 6, 40); }); g.fill(); P(g, () => { g.rect(-32, -6, 64, 6); }); g.fill(); P(g, () => { g.moveTo(-3, 16); g.lineTo(-13, 24); g.lineTo(-11, 26); g.lineTo(0, 20); g.lineTo(11, 26); g.lineTo(13, 24); g.lineTo(3, 16); g.closePath(); }); g.fill(); },
+  owa(g) { for (const [x, y, k] of [[-14, 8, .7], [14, 8, .7], [0, -8, 1]]) { P(g, () => { g.moveTo(x, y - 14 * k); g.lineTo(x + 14 * k, y + 10 * k); g.lineTo(x, y + 5 * k); g.lineTo(x - 14 * k, y + 10 * k); g.closePath(); }); g.fill(); } },
+  ship(g) { P(g, () => { g.moveTo(0, -32); g.quadraticCurveTo(9, -16, 8, 6); g.lineTo(7, 30); g.lineTo(-7, 30); g.lineTo(-8, 6); g.quadraticCurveTo(-9, -16, 0, -32); }); g.fill(); g.save(); g.fillStyle = 'rgba(4,10,20,.85)'; g.fillRect(-4, -6, 8, 14); g.beginPath(); g.arc(0, -18, 2.5, 0, 7); g.fill(); g.restore(); },
+  ship2(g) { g.save(); g.scale(0.8, 0.8); SIL.ship(g); g.restore(); },
+  carrier(g) { P(g, () => { g.moveTo(-8, -32); g.lineTo(12, -32); g.lineTo(14, 30); g.lineTo(-12, 30); g.lineTo(-14, 0); g.closePath(); }); g.fill(); g.save(); g.strokeStyle = 'rgba(4,10,20,.85)'; g.lineWidth = 2; g.setLineDash([4, 3]); P(g, () => { g.moveTo(-10, 26); g.lineTo(4, -28); }); g.stroke(); g.fillStyle = 'rgba(4,10,20,.85)'; g.fillRect(8, -2, 4, 12); g.restore(); },
+  sub(g) { P(g, () => { g.ellipse(0, 4, 7, 28, 0, 0, 7); }); g.fill(); P(g, () => { g.rect(-12, 18, 24, 3); }); g.fill(); g.save(); g.fillStyle = 'rgba(4,10,20,.85)'; P(g, () => g.ellipse(0, -6, 3, 6, 0, 0, 7)); g.fill(); g.restore(); },
+  ssbn(g) { SIL.sub(g); g.save(); g.fillStyle = '#ffe14d'; for (let i = 0; i < 4; i++) { P(g, () => g.arc(0, 0 + i * 6, 1.8, 0, 7)); g.fill(); } g.restore(); },
+  boat(g) { for (const x of [-14, 0, 14]) { P(g, () => { g.moveTo(x, -16 + Math.abs(x) * 0.6); g.lineTo(x + 5, 0 + Math.abs(x) * 0.6); g.lineTo(x + 4, 14 + Math.abs(x) * 0.6); g.lineTo(x - 4, 14 + Math.abs(x) * 0.6); g.lineTo(x - 5, 0 + Math.abs(x) * 0.6); g.closePath(); }); g.fill(); } },
+  usv(g) { SIL.boat(g); g.save(); g.strokeStyle = 'currentColor'; g.lineWidth = 2; for (const r of [20, 26]) { P(g, () => g.arc(0, -10, r, Math.PI * 1.2, Math.PI * 1.8)); g.stroke(); } g.restore(); },
+  tank(g) { P(g, () => g.roundRect(-14, -18, 28, 38, 3)); g.fill(); g.save(); g.fillStyle = 'rgba(4,10,20,.85)'; P(g, () => g.roundRect(-8, -6, 16, 16, 4)); g.fill(); g.restore(); P(g, () => g.rect(-2, -34, 4, 30)); g.fill(); P(g, () => g.roundRect(-7, -5, 14, 14, 4)); g.fill(); },
+  artillery(g) { P(g, () => g.roundRect(-13, -6, 26, 30, 3)); g.fill(); P(g, () => g.roundRect(-8, -8, 16, 14, 4)); g.fill(); P(g, () => { g.save(); g.translate(0, -2); g.rotate(-0.0); g.rect(-2.5, -34, 5, 32); g.restore(); }); g.fill(); },
+  mlrs(g) { P(g, () => g.roundRect(-10, 8, 20, 18, 2)); g.fill(); P(g, () => g.roundRect(-12, -26, 24, 30, 2)); g.fill(); g.save(); g.fillStyle = 'rgba(4,10,20,.85)'; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { P(g, () => g.arc(-6 + i * 6, -18 + j * 10, 2.2, 0, 7)); g.fill(); } g.restore(); },
+  launcher(g) { P(g, () => g.roundRect(-10, 6, 20, 22, 2)); g.fill(); P(g, () => { g.moveTo(0, -34); g.lineTo(5, -24); g.lineTo(5, 8); g.lineTo(-5, 8); g.lineTo(-5, -24); g.closePath(); }); g.fill(); P(g, () => { g.moveTo(-5, 2); g.lineTo(-11, 10); g.lineTo(-5, 8); g.moveTo(5, 2); g.lineTo(11, 10); g.lineTo(5, 8); }); g.fill(); },
+  hyper(g) { P(g, () => { g.moveTo(0, -34); g.lineTo(12, 20); g.lineTo(0, 12); g.lineTo(-12, 20); g.closePath(); }); g.fill(); g.save(); g.strokeStyle = 'currentColor'; g.lineWidth = 2.5; for (const x of [-18, 18]) { P(g, () => { g.moveTo(x, -10); g.lineTo(x * 0.7, 26); }); g.stroke(); } g.restore(); },
+  infantry(g) { P(g, () => g.arc(0, -20, 7, 0, 7)); g.fill(); P(g, () => { g.moveTo(-10, -10); g.lineTo(10, -10); g.lineTo(8, 10); g.lineTo(10, 30); g.lineTo(3, 30); g.lineTo(0, 14); g.lineTo(-3, 30); g.lineTo(-10, 30); g.lineTo(-8, 10); g.closePath(); }); g.fill(); P(g, () => { g.save(); g.translate(10, -4); g.rotate(-0.6); g.rect(-2, -16, 3.5, 26); g.restore(); }); g.fill(); },
+  shield(g, n) { P(g, () => { g.moveTo(0, -30); g.lineTo(24, -20); g.quadraticCurveTo(22, 14, 0, 30); g.quadraticCurveTo(-22, 14, -24, -20); g.closePath(); }); g.fill(); g.save(); g.fillStyle = 'rgba(4,10,20,.9)'; P(g, () => { g.moveTo(0, -18); g.lineTo(4, -8); g.lineTo(4, 14); g.lineTo(-4, 14); g.lineTo(-4, -8); g.closePath(); }); g.fill(); for (let i = 0; i < n; i++) { P(g, () => g.rect(-14 + i * 0, 18 - i * 5, 28, 2)); } g.restore(); g.save(); g.strokeStyle = 'rgba(4,10,20,.9)'; g.lineWidth = 2.5; for (let i = 0; i < n; i++) { P(g, () => g.arc(0, 2, 10 + i * 5, Math.PI * 1.15, Math.PI * 1.85)); g.stroke(); } g.restore(); },
+  shield1(g) { SIL.shield(g, 1); }, shield2(g) { SIL.shield(g, 2); }, shield3(g) { SIL.shield(g, 3); }, shield4(g) { SIL.shield(g, 4); },
+  laser(g) { SIL.shield(g, 0); g.save(); g.strokeStyle = '#fff'; g.lineWidth = 3; P(g, () => { g.moveTo(-18, 22); g.lineTo(22, -26); }); g.stroke(); g.restore(); },
+  radar(g) { P(g, () => { g.moveTo(-26, -14); g.quadraticCurveTo(0, 18, 26, -14); g.lineTo(20, -18); g.quadraticCurveTo(0, 8, -20, -18); g.closePath(); }); g.fill(); P(g, () => g.rect(-3, 0, 6, 24)); g.fill(); P(g, () => g.rect(-14, 22, 28, 6)); g.fill(); g.save(); g.strokeStyle = 'currentColor'; g.lineWidth = 2.5; for (const r of [10, 17]) { P(g, () => g.arc(0, -10, r, Math.PI * 1.25, Math.PI * 1.75)); g.stroke(); } g.restore(); },
+  sat(g) { P(g, () => g.rect(-6, -8, 12, 16)); g.fill(); P(g, () => { g.rect(-30, -6, 20, 12); g.rect(10, -6, 20, 12); }); g.fill(); g.save(); g.strokeStyle = 'rgba(4,10,20,.9)'; g.lineWidth = 1.5; for (const x of [-25, -20, -15, 15, 20, 25]) { P(g, () => { g.moveTo(x, -6); g.lineTo(x, 6); }); g.stroke(); } g.restore(); P(g, () => g.arc(0, 14, 4, 0, 7)); g.fill(); },
+  satcom(g) { SIL.sat(g); P(g, () => { g.moveTo(-12, -24); g.quadraticCurveTo(0, -10, 12, -24); g.closePath(); }); g.fill(); },
+  core(g) { P(g, () => g.roundRect(-18, -18, 36, 36, 6)); g.fill(); g.save(); g.fillStyle = 'rgba(4,10,20,.9)'; P(g, () => g.roundRect(-11, -11, 22, 22, 3)); g.fill(); g.restore(); for (let i = -2; i <= 2; i++) { for (const [x, y, w, h] of [[i * 6 - 1.5, -26, 3, 8], [i * 6 - 1.5, 18, 3, 8], [-26, i * 6 - 1.5, 8, 3], [18, i * 6 - 1.5, 8, 3]]) { P(g, () => g.rect(x, y, w, h)); g.fill(); } } g.font = '800 13px Rajdhani,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('AI', 0, 1); },
+  node(g) { const pts = [[0, -20], [-20, 14], [20, 14], [0, 2]]; g.save(); g.strokeStyle = 'currentColor'; g.lineWidth = 3.5; P(g, () => { for (const [x, y] of pts.slice(0, 3)) { g.moveTo(0, 2); g.lineTo(x, y); } g.moveTo(-20, 14); g.lineTo(20, 14); g.lineTo(0, -20); g.closePath(); }); g.stroke(); g.restore(); for (const [x, y] of pts) { P(g, () => g.arc(x, y, 6, 0, 7)); g.fill(); } },
+  cyber(g) { P(g, () => g.roundRect(-16, -4, 32, 26, 4)); g.fill(); g.save(); g.strokeStyle = 'currentColor'; g.lineWidth = 5; P(g, () => g.arc(0, -6, 11, Math.PI, 0)); g.stroke(); g.fillStyle = 'rgba(4,10,20,.9)'; P(g, () => g.arc(0, 7, 4, 0, 7)); g.fill(); g.fillRect(-1.5, 8, 3, 8); g.restore(); },
+  ncb(g) { P(g, () => { g.moveTo(-26, 26); g.lineTo(-26, 0); g.quadraticCurveTo(0, -26, 26, 0); g.lineTo(26, 26); g.closePath(); }); g.fill(); g.save(); g.fillStyle = '#ffe14d'; SIL.trefoil(g, 0, 6, 11); g.restore(); },
+  trefoil(g, x = 0, y = 0, r = 22) { for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 3; P(g, () => { g.moveTo(x + Math.cos(a - 0.5) * r * 0.3, y + Math.sin(a - 0.5) * r * 0.3); g.arc(x, y, r, a - 0.5, a + 0.5); g.lineTo(x + Math.cos(a + 0.5) * r * 0.3, y + Math.sin(a + 0.5) * r * 0.3); g.closePath(); }); g.fill(); } P(g, () => g.arc(x, y, r * 0.18, 0, 7)); g.fill(); },
+  nuke(g) { g.save(); g.fillStyle = '#ffe14d'; SIL.trefoil(g, 0, 0, 26); g.restore(); },
+  airbase(g) { P(g, () => { g.save(); g.rotate(-0.5); g.rect(-5, -32, 10, 64); g.restore(); }); g.fill(); g.save(); g.fillStyle = 'rgba(4,10,20,.9)'; g.rotate(-0.5); for (let i = -3; i <= 3; i++) g.fillRect(-0.8, i * 8 - 2, 1.6, 4); g.restore(); g.save(); g.translate(14, -10); g.scale(0.45, 0.45); SIL.jet(g); g.restore(); },
+  ew(g) { P(g, () => { g.moveTo(4, -30); g.lineTo(-12, 2); g.lineTo(0, 2); g.lineTo(-6, 30); g.lineTo(14, -6); g.lineTo(2, -6); g.closePath(); }); g.fill(); g.save(); g.strokeStyle = 'currentColor'; g.lineWidth = 2.5; for (const r of [20, 27]) { P(g, () => g.arc(0, 0, r, -0.6, 0.6)); g.stroke(); P(g, () => g.arc(0, 0, r, Math.PI - 0.6, Math.PI + 0.6)); g.stroke(); } g.restore(); },
+  truck(g) { P(g, () => g.roundRect(-10, -26, 20, 14, 3)); g.fill(); P(g, () => g.roundRect(-12, -10, 24, 38, 2)); g.fill(); },
+  city(g) { for (const [x, w, h] of [[-26, 10, 22], [-14, 10, 36], [-2, 12, 48], [12, 10, 30], [24, 8, 18]]) { P(g, () => g.rect(x - w / 2 + 2, 26 - h, w, h)); g.fill(); } },
+};
+
 const ICON_CACHE = new Map();
-export function iconTexture(side, type, state = 'ok') {
-  const key = side + type + state;
+export function iconTexture(nation, type, state = 'ok') {
+  const key = nation + type + state;
   if (ICON_CACHE.has(key)) return ICON_CACHE.get(key);
-  const T = TYPES[type];
-  const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
-  const col = state === 'dead' ? '#6b6b6b' : (type === 'city' ? '#ffd27a' : FACTIONS[side].css);
-  g.lineWidth = 6; g.strokeStyle = col; g.fillStyle = 'rgba(4,10,20,0.72)';
-  g.shadowColor = col; g.shadowBlur = state === 'dead' ? 0 : 12;
-  g.beginPath();
-  if (type === 'city') { g.arc(48, 48, 26, 0, 7); }
-  else if (side === 'A') { g.roundRect(14, 22, 68, 52, 8); }
-  else { g.moveTo(48, 10); g.lineTo(86, 48); g.lineTo(48, 86); g.lineTo(10, 48); g.closePath(); }
-  g.fill(); g.stroke();
-  if (T.cat === 'air') { g.beginPath(); g.moveTo(30, 18); g.lineTo(48, 6); g.lineTo(66, 18); g.stroke(); }
-  if (T.cat === 'ad') { g.beginPath(); g.arc(48, 86, 22, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
-  if (T.cat === 'strategic') { g.fillStyle = state === 'dead' ? '#555' : '#ffe14d'; g.beginPath(); g.arc(80, 18, 9, 0, 7); g.fill(); }
-  g.shadowBlur = 0; g.fillStyle = state === 'dead' ? '#888' : '#eaf6ff';
-  const txt = T.glyph; g.font = `700 ${txt.length > 2 ? 22 : 28}px "Rajdhani", "Segoe UI", sans-serif`;
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 48, 49);
-  if (state === 'dead') { g.strokeStyle = '#ff3b3b'; g.lineWidth = 5; g.beginPath(); g.moveTo(20, 20); g.lineTo(76, 76); g.moveTo(76, 20); g.lineTo(20, 76); g.stroke(); }
-  if (state === 'jam') { g.strokeStyle = '#c77dff'; g.lineWidth = 3; g.setLineDash([6, 5]); g.beginPath(); g.arc(48, 48, 44, 0, 7); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const T = TYPES[type], N = NATIONS[nation];
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  const dead = state === 'dead';
+  const col = dead ? '#6b6b6b' : type === 'city' ? '#ffd27a' : N.color;
+  g.translate(S / 2, S / 2);
+  // disc
+  g.fillStyle = 'rgba(3,9,18,0.82)'; g.beginPath(); g.arc(0, 0, 50, 0, 7); g.fill();
+  g.shadowColor = col; g.shadowBlur = dead ? 0 : 14;
+  g.strokeStyle = col; g.lineWidth = 5; g.beginPath(); g.arc(0, 0, 50, 0, 7); g.stroke();
+  g.shadowBlur = 0;
+  // flag arc
+  if (type !== 'city' && !dead) {
+    const f = N.flag; const a0 = Math.PI * 0.62, a1 = Math.PI * 0.38 + Math.PI * 2 - Math.PI * 2; const span = Math.PI * 0.76; const st = Math.PI / 2 - span / 2;
+    f.forEach((fc, i) => { g.strokeStyle = fc; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 58, st + (span / f.length) * i, st + (span / f.length) * (i + 1)); g.stroke(); });
+  }
+  // category ring marks
+  if (T.cat === 'strategic' && !dead) { g.strokeStyle = '#ffe14d'; g.setLineDash([6, 5]); g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 43, 0, 7); g.stroke(); g.setLineDash([]); }
+  // silhouette
+  g.fillStyle = dead ? '#8a8a8a' : '#f2f8ff'; g.strokeStyle = g.fillStyle;
+  g.save(); g.scale(1.15, 1.15); (SIL[T.icon] || SIL.node)(g); g.restore();
+  if (dead) { g.strokeStyle = '#ff3b3b'; g.lineWidth = 7; g.beginPath(); g.moveTo(-32, -32); g.lineTo(32, 32); g.moveTo(32, -32); g.lineTo(-32, 32); g.stroke(); }
+  if (state === 'jam') { g.strokeStyle = '#c77dff'; g.lineWidth = 4; g.setLineDash([8, 6]); g.beginPath(); g.arc(0, 0, 60, 0, 7); g.stroke(); }
+  if (state === 'alert') { g.strokeStyle = '#ff2d55'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, 61, 0, 7); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   ICON_CACHE.set(key, t); return t;
 }
 
-export function buildModel(side, type) {
-  const m = mats(side);
+export function buildModel(nation, type) {
+  const m = mats(nation);
   const fn = BUILD[type] || BUILD.node;
   const g = fn(m);
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; } });
@@ -266,9 +337,9 @@ export function buildModel(side, type) {
 }
 
 // ---------- coverage domes for air defence ----------
-export function buildCoverage(side, rangeDeg, kind) {
+export function buildCoverage(nation, rangeDeg, kind) {
   const r = (rangeDeg * Math.PI / 180) * R;
-  const col = FACTIONS[side].color;
+  const col = new THREE.Color(NATIONS[nation].color);
   const g = new THREE.Group();
   const shell = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: kind === 'bmd' ? 0.025 : 0.035, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
