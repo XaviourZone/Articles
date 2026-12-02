@@ -32,7 +32,7 @@ jobs:
       - name: Stage static websites
         run: |
           mkdir -p _site
-          for path in Cyber-Game FLIGHT-271 FREESHIPPING Journey-of-your-prompt Ocean-Run even-today-night-it-may-happen the-algorithmic-front; do
+          for path in Cyber-Game FLIGHT-271 FREESHIPPING Journey-of-your-prompt Ocean-Run even-today-night-it-may-happen the-algorithmic-front ai-war-simulation; do
             if [ -d "$path" ]; then cp -R "$path" _site/; fi
           done
           if [ -f Readme.md ]; then cp Readme.md _site/; fi
