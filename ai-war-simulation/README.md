@@ -9,6 +9,13 @@ An interactive 3D globe showing how national military AI networks would **sense,
 | India – Pakistan (LoC) | India vs Pakistan | Hypothetical escalation |
 | Taiwan Strait & W. Pacific | Taiwan + United States + Japan vs China | Hypothetical |
 
+**v3 additions**
+- Detailed procedural 3D models (fighters by family — stealth, delta-canard, twin-tail, single-engine; B-2, Tu-95/B-52, Tu-160/B-1; AWACS with spinning rotodomes; helicopters; tankers; maritime patrol; drones), warships with superstructure/VLS/guns/masts, carriers with jets on deck, submarines, tanks, SAM launchers, radars, launchers and bases. Models scale up when zoomed out so they stay readable.
+- 31 naval task groups (carrier strike groups, amphibious groups, Black Sea Fleet, IRGC swarms, Western Fleet, PLAN carrier groups, Japanese escort flotillas, etc.) moving in formation, with ship wakes and aircraft contrails.
+- Run the whole war in **30 s, 1 min or 1 min 30 s**.
+- **Auto tour**: when you stop touching, the camera flies chase-cam shots of aircraft, fleets, missiles in flight and major events. Touch to take over; it resumes after a few seconds.
+- Zoom-adaptive controls (slow, precise rotation near the ground), and overlays fade as you zoom in.
+
 **What you can do**
 - Real Earth (day/night imagery, terrain normals, clouds, atmosphere), real borders, nations at war tinted, and indicative front lines: the Ukraine front, the Line of Control, the Taiwan Strait median line and the Hormuz shipping lane.
 - About 330 assets with silhouette icons: S-400, Patriot, Iron Dome, Arrow, THAAD, Akash, HQ-9, Rafale, J-10C, F-35, J-20, carriers, submarines, Shahed and Harop drones, sea drones, rocket forces and strategic forces. All sit at public, city-level locations; anything marked "notional" has no public location.

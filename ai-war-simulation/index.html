@@ -50,10 +50,10 @@
     <div id="esc" data-level="1" title="Escalation level"><small>ESCALATION</small><div><i></i><i></i><i></i><i></i><i></i></div><span id="escLabel">STABLE</span></div>
     <div class="ctrls">
       <button id="btnPause" class="cb" title="Pause / play">❚❚</button>
-      <button class="cb active" data-speed="1" title="Real time">1×</button>
-      <button class="cb" data-speed="2">2×</button>
-      <button class="cb" data-speed="4">4×</button>
-      <button id="btnAuto" class="cb active" title="Auto camera director">🎥</button>
+      <button class="cb" data-speed="30" title="Whole war in 30 seconds">30s</button>
+      <button class="cb active" data-speed="60" title="Whole war in 1 minute">1m</button>
+      <button class="cb" data-speed="90" title="Whole war in 1 minute 30 seconds">1m30</button>
+      <button id="btnAuto" class="cb active" title="Auto tour camera">🎥</button>
       <button id="btnLayers" class="cb" title="Map layers">◫</button>
       <button id="btnLegend" class="cb" title="Legend">?</button>
       <button id="btnRestart" class="cb" title="Restart">↺</button>
@@ -69,6 +69,7 @@
     <label><input type="checkbox" data-layer="jamming" checked> Jamming fields</label>
     <label><input type="checkbox" data-layer="sensors" checked> Satellite sensor cones</label>
     <label><input type="checkbox" data-layer="borders" checked> National borders</label>
+    <label><input type="checkbox" data-layer="trails" checked> Contrails</label>
     <label><input type="checkbox" data-layer="labels" checked> Icons &amp; labels</label>
   </div>
   <div id="legend" class="pop"><h6>LEGEND</h6><div id="legendBody"></div></div>
@@ -81,7 +82,7 @@
   </div>
 
   <div id="timeline"><div id="tlMarks"></div><i id="tlFill"></i></div>
-  <div id="disclaimer">Hypothetical · public &amp; approximate data · not a forecast</div>
+  <div id="tourCap"></div>
 
   <aside id="inspector">
     <div class="ins-top">
