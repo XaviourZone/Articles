@@ -1,21 +1,22 @@
 import * as THREE from 'three';
-import { NATIONS, THEATRES, TYPES, OOB, SATS, PROJ, PHASES, SIM_END, WEAPONS } from './data.js';
+import { NATIONS, THEATRES, TYPES, OOB, OOB_EXTRA, FLEETS, SATS, PROJ, PHASES, SIM_END, WEAPONS } from './data.js';
 import { R, isLand, latLonToUnit, unitToLatLon } from './terrain.js';
-import { buildModel, iconTexture, buildCoverage, buildJammer, WRECK } from './units.js';
+import { buildModel, iconTexture, buildCoverage, buildJammer, WRECK, missileMesh } from './units.js';
 import { Trail, SOFT } from './fx.js';
 
 const D2R = Math.PI / 180;
-const AIR = new Set(['fighter', 'bomber', 'awacs', 'male_drone']);
-const SEA = new Set(['carrier', 'destroyer', 'frigate', 'ssn', 'ssbn', 'fac', 'usv']);
+const AIR = new Set(['fighter', 'bomber', 'awacs', 'male_drone', 'helo', 'tanker', 'mpa']);
+const CONTRAIL = new Set(['fighter', 'bomber', 'awacs', 'tanker', 'mpa']);
+const SEA = new Set(['carrier', 'destroyer', 'frigate', 'ssn', 'ssbn', 'fac', 'usv', 'amphib', 'aux']);
 const SPACE = new Set(['sat_isr', 'sat_com']);
-const AD = new Set(['dome', 'laser', 'mrsam', 'lrsam', 'bmd', 'destroyer', 'frigate', 'carrier']);
-const SENSOR_RANGE = { ewr: 4.5, awacs: 4, destroyer: 3, carrier: 3, frigate: 2, fighter: 1.6, male_drone: 1.4, lrsam: 3, mrsam: 1.5, dome: 0.8, node: 1, ssn: 1.5 };
+const AD = new Set(['dome', 'laser', 'mrsam', 'lrsam', 'bmd', 'destroyer', 'frigate', 'carrier', 'amphib']);
+const SENSOR_RANGE = { ewr: 4.5, awacs: 4, destroyer: 3, carrier: 3, frigate: 2, fighter: 1.6, male_drone: 1.4, lrsam: 3, mrsam: 1.5, dome: 0.8, node: 1, ssn: 1.5, mpa: 3.5 };
 const FRONT_RANGE = { tank: 1.0, infantry: 0.9, sph: 1.6, mlrs: 3.0 };
 const FRONT = { EUR: [48.4, 37.6], ME: [31.5, 45.0], SA: [32.6, 74.0], PAC: [24.2, 120.0] };
 const STRAT_CATS = ['ewr', 'lrsam', 'mrsam', 'airbase', 'node', 'cruise', 'owa', 'hypersonic', 'logistics', 'cyber'];
-const SHIP_CATS = ['carrier', 'destroyer', 'frigate', 'fac', 'ssn'];
+const SHIP_CATS = ['carrier', 'destroyer', 'frigate', 'fac', 'ssn', 'amphib', 'aux'];
 const FRONT_CATS = ['tank', 'infantry', 'sph', 'mlrs', 'ew', 'logistics'];
-const MODEL_SCALE = 0.22;
+const MODEL_SCALE = 0.2;
 
 let seed = 11;
 const rand = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -52,7 +53,7 @@ export class Sim {
     this.root = new THREE.Group(); scene.add(this.root);
     this.linkLayer = new THREE.Group(); scene.add(this.linkLayer);
     this.vis = 1;
-    this.layers = { links: true, pulses: true, coverage: true, jamming: true, labels: true, sensors: true, borders: true };
+    this.layers = { links: true, pulses: true, coverage: true, jamming: true, labels: true, sensors: true, borders: true, trails: true };
     this.listeners = {};
     this.buildPulsePool();
   }
@@ -63,7 +64,7 @@ export class Sim {
   reset() {
     seed = 11; UID = 0;
     if (this.units) for (const u of this.units) this.disposeUnit(u);
-    if (this.projs) for (const p of this.projs) { p.trail.dispose(); this.scene.remove(p.head); }
+    if (this.projs) for (const p of this.projs) { p.trail.dispose(); this.scene.remove(p.head); if (p.mesh) this.scene.remove(p.mesh); }
     if (this.floaters) for (const f of this.floaters) this.scene.remove(f.s);
     this.fx.clear();
     this.units = []; this.byId = new Map(); this.projs = []; this.floaters = []; this.feed = []; this.timers = [];
@@ -84,6 +85,16 @@ export class Sim {
       this.units.push(u); this.byId.set(id, u); return u;
     };
     for (const o of OOB) mk(...o);
+    for (const o of OOB_EXTRA) mk(...o);
+    for (const f of FLEETS) {
+      let lead = null;
+      f.ships.forEach(([type, name, dx = 0, dz = 0], i) => {
+        const lat = f.lat + dz, lon = f.lon + dx / Math.cos(f.lat * D2R);
+        const u = mk(f.th, f.nat, type, lat, lon, name);
+        u.fleet = f.name;
+        if (i === 0) { lead = u; u.isLead = true; } else { u.lead = lead; u.off = [dx, dz]; }
+      });
+    }
     for (const [th, nat, type, name, tilt, phase, period] of SATS) { const u = mk(th, nat, type, 0, 0, name); u.orbit = { tilt, phase, period }; u.alt = type === 'sat_com' ? 36 : 14; }
     for (const u of this.units) this.createVisual(u);
     this.initBehaviours();
@@ -100,6 +111,8 @@ export class Sim {
       return W.cruise ? ['cruise'] : ['ballistic'];
     }
     if (u.type === 'owa') return ['drone'];
+    if (u.type === 'helo') return ['atgm'];
+    if (u.type === 'mpa') return ['antiship'];
     if (u.type === 'hypersonic') return ['hypersonic'];
     if (u.type === 'bomber') return /KAB|Su-34/.test(n) ? ['atgm'] : /LRASM/.test(n) ? ['antiship'] : ['cruise'];
     if (u.type === 'destroyer' || u.type === 'frigate') return ['cruise', 'antiship'];
@@ -113,9 +126,11 @@ export class Sim {
   }
 
   createVisual(u) {
-    const obj = buildModel(u.nat, u.type);
+    const obj = buildModel(u.nat, u.type, u.name);
     obj.userData.unit = u;
-    obj.scale.multiplyScalar(SPACE.has(u.type) ? 0.9 : u.type === 'city' ? 0.5 : MODEL_SCALE * (AIR.has(u.type) ? 1.3 : 1));
+    obj.userData.base = SPACE.has(u.type) ? 0.45 : u.type === 'city' ? 0.22 : u.type === 'airbase' ? 0.22 : MODEL_SCALE * (AIR.has(u.type) ? 1.2 : 1);
+    obj.scale.setScalar(obj.userData.base);
+    if (CONTRAIL.has(u.type)) { u.trail = new Trail(this.scene, 0xdfe9f2, 46); u.trail.line.material.opacity = 0.35; u.trail.line.material.blending = THREE.NormalBlending; }
     this.root.add(obj); u.obj = obj;
     const icon = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(u.nat, u.type), transparent: true, depthWrite: false, sizeAttenuation: false }));
     const isz = { core: 0.042, ncb: 0.036, city: 0.022 }[u.type] || (SPACE.has(u.type) ? 0.026 : 0.03);
@@ -123,7 +138,7 @@ export class Sim {
     this.root.add(icon); u.icon = icon;
     if (AD.has(u.type) && u.T.range && !SEA.has(u.type)) { u.cov = buildCoverage(u.nat, u.T.range, u.type); this.root.add(u.cov); }
     if (u.type === 'ewr') {
-      const sw = new THREE.Mesh(new THREE.CircleGeometry(2.4 / MODEL_SCALE, 32, 0, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(u.N.color), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const sw = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24, 0, 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(u.N.color), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       sw.rotation.x = -Math.PI / 2; sw.position.y = 0.1; obj.add(sw); u.sweep = sw;
     }
     if (u.type === 'sat_isr') {
@@ -137,7 +152,7 @@ export class Sim {
     }
     this.placeUnit(u);
   }
-  disposeUnit(u) { this.root.remove(u.obj); this.root.remove(u.icon); if (u.cov) this.root.remove(u.cov); if (u.jam) this.root.remove(u.jam); }
+  disposeUnit(u) { this.root.remove(u.obj); this.root.remove(u.icon); if (u.cov) this.root.remove(u.cov); if (u.jam) this.root.remove(u.jam); if (u.trail) u.trail.dispose(); }
 
   placeUnit(u) {
     const p = latLonToUnit(u.lat, u.lon); u.uvec.set(p[0], p[1], p[2]);
@@ -160,13 +175,20 @@ export class Sim {
       else if (u.type === 'awacs') { u.alt = 0.8; u.circle = { c: lerpLL(u.home, f, 0.2), r: 0.7, w: 0.25 }; }
       else if (u.type === 'male_drone') { u.alt = 0.45; u.circle = { c: lerpLL(u.home, f, 0.3), r: 0.5, w: 0.3 }; }
       else if (u.type === 'bomber') { u.alt = 0.05; }
-      else if (['carrier', 'destroyer', 'frigate'].includes(u.type)) { u.circle = { c: [u.lat, u.lon], r: 0.25, w: 0.02 }; }
+      else if (u.type === 'helo') { u.alt = 0.12; u.circle = { c: lerpLL(u.home, f, 0.7), r: 0.25, w: 0.5 }; }
+      else if (u.type === 'tanker') { u.alt = 0.85; u.circle = { c: lerpLL(u.home, f, 0.25), r: 0.8, w: 0.18 }; }
+      else if (u.type === 'mpa') { u.alt = 0.5; const fl = this.units.find(x => x.isLead && x.side === u.side); u.circle = { c: fl ? [fl.lat, fl.lon] : lerpLL(u.home, f, 0.3), r: 1.2, w: 0.15 }; }
+      else if (u.isLead) { u.circle = { c: [u.lat, u.lon], r: 0.22, w: 0.012 }; }
       else if (u.type === 'logistics') { this.setRoute(u, [u.home, lerpLL(u.home, f, 0.4), u.home], 0.02, true); }
     }
   }
   setRoute(u, pts, speed, loop = false, onDone = null) { u.route = pts.map(p => [p[0], p[1]]); u.wp = 0; u.speed = speed; u.loop = loop; u.onDone = onDone; u.wpActions = null; }
 
   moveUnit(u, dt) {
+    if (u.lead) {
+      if (u.lead.alive) { u.lat = u.lead.lat + u.off[1]; u.lon = u.lead.lon + u.off[0] / Math.cos(u.lead.lat * D2R); u.heading.copy(u.lead.heading); return true; }
+      u.lead = null; u.circle = { c: [u.lat, u.lon], r: 0.15, w: 0.012 };
+    }
     if (u.orbit) {
       const c = V(latLonToUnit(...THEATRES[u.th].center));
       const e = new THREE.Vector3().crossVectors(c, new THREE.Vector3(0, 1, 0)).normalize();
@@ -351,6 +373,7 @@ export class Sim {
     p.trail = new Trail(this.scene, K.color, K.trail);
     const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: SOFT, color: K.color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     head.renderOrder = 7; this.scene.add(head); p.head = head;
+    if (!K.under && kind !== 'shell') { p.mesh = missileMesh(); this.scene.add(p.mesh); }
     p.hitU = toU.clone(); p.hitAlt = toAlt;
     this.projs.push(p);
     this.stats[from.side].fired++;
@@ -367,12 +390,13 @@ export class Sim {
     if (p.K.under) alt = 0.02;
     return d.multiplyScalar(R + alt);
   }
-  killProj(p) { p.alive = false; p.trail.fade = 1.5; this.scene.remove(p.head); p.head.material.dispose(); }
+  killProj(p) { p.alive = false; p.trail.fade = 1.5; this.scene.remove(p.head); p.head.material.dispose(); if (p.mesh) { this.scene.remove(p.mesh); p.mesh = null; } }
   updateProjs(dt) {
     for (let i = this.projs.length - 1; i >= 0; i--) {
       const p = this.projs[i];
       if (!p.alive) { p.trail.fade -= dt; p.trail.line.material.opacity = Math.max(0, p.trail.fade / 1.5); if (p.trail.fade <= 0) { p.trail.dispose(); this.projs.splice(i, 1); } continue; }
       this.posAt(p, this.t, p.pos); p.trail.push(p.pos); p.head.position.copy(p.pos);
+      if (p.mesh) { const nx = this.posAt(p, this.t + 0.03, new THREE.Vector3()); p.mesh.position.copy(p.pos); p.mesh.up.copy(p.pos).normalize(); if (nx.distanceToSquared(p.pos) > 1e-10) p.mesh.lookAt(nx); p.mesh.scale.setScalar((p.K.interceptor ? 0.28 : 0.4) * Math.max(0.35, this.vis)); }
       p.head.scale.setScalar((p.K.interceptor ? 0.35 : 0.5) * Math.max(0.5, this.vis) * (0.85 + Math.sin(this.t * 30 + p.id) * 0.15));
       if (this.t - p.t0 >= p.dur) this.resolve(p);
     }
@@ -390,7 +414,7 @@ export class Sim {
       if (tgt && tgt.alive && rand() < p.pk) {
         this.killProj(tgt); this.fx.airburst(pos, 0x9ff6ff); this.fx.ring(pos, 0x7cf7ff, 0.7 * vis, 0.6);
         this.stats[S].intHit++;
-        if (rand() < 0.45) this.floater(pos, 'INTERCEPTED', '#7cf7ff');
+        if (rand() < 0.1) this.floater(pos, 'INTERCEPTED', '#7cf7ff');
         this.ulog(p.launcher, 'KILL', `Intercepted ${tgt.label} (Pk ${Math.round(p.pk * 100)}%)`);
         if (rand() < 0.22) this.log(p.th, p.launcher.nat, `${p.launcher.name} intercepted a ${tgt.label}`, 'info');
       } else { this.fx.airburst(pos, 0x777777); if (tgt && tgt.alive) this.ulog(p.launcher, 'MISS', `Missed ${tgt.label} — re-engaging`); }
@@ -424,7 +448,8 @@ export class Sim {
     u.icon.material.map = iconTexture(u.nat, u.type, 'dead');
     if (u.cov) u.cov.visible = false; if (u.jam) u.jam.visible = false;
     if (u.sweep) u.sweep.visible = false; if (u.cone) u.cone.visible = false; if (u.ring) u.ring.visible = false;
-    u.obj.traverse(o => { if (o.isMesh && o !== u.sweep && o !== u.cone && o !== u.ring) o.material = WRECK; });
+    u.obj.traverse(o => { if (o.userData.solid) o.material = WRECK; if (o.userData.glowPart) o.visible = false; });
+    if (u.trail) u.trail.line.visible = false;
     const vis = Math.max(0.45, this.vis);
     if (AIR.has(u.type)) { u.falling = 1; this.fx.burst(u.pos, 0.5 * vis); } else this.fx.explosion(u.pos.clone(), 0.8 * vis, true);
     const big = ['core', 'node', 'carrier', 'lrsam', 'airbase', 'bmd', 'destroyer', 'ewr', 'awacs', 'bomber'].includes(u.type);
@@ -690,7 +715,13 @@ export class Sim {
     for (const u of this.units) {
       if (u.alive) { if (this.moveUnit(u, dt)) this.placeUnit(u); }
       else if (u.falling) { u.alt = Math.max(0, u.alt - dt * 0.3); this.placeUnit(u); if (rand() < 0.4) this.fx.smoke.emit(u.pos, new THREE.Vector3(), new THREE.Color(0x333333), 0.2, 2, 2, 0, 0.6); if (u.alt <= 0) { u.falling = 0; this.fx.explosion(u.pos.clone(), 0.4 * Math.max(0.45, this.vis), true); u.obj.visible = false; } }
-      const spin = u.obj.getObjectByName('spin'); if (spin && u.alive) spin.rotation.y += dt * (u.type === 'core' ? 0.8 : 1.6);
+      if (u.alive && u.obj.visible) u.obj.traverse(o => { if (o.name === 'spin') o.rotation.y += dt * (u.type === 'core' ? 0.8 : u.type === 'helo' || u.type === 'male_drone' || u.type === 'bomber' ? 40 : 1.6); });
+      if (u.trail && u.alive) { if (!u._tp || u._tp.distanceToSquared(u.pos) > 0.0004) { u.trail.push(u.pos); (u._tp ||= new THREE.Vector3()).copy(u.pos); } u.trail.line.visible = this.layers.trails !== false && u.alt > 0.3; }
+      if (u.alive && SEA.has(u.type) && u.type !== 'ssn' && u.type !== 'ssbn' && u.obj.visible && dt > 0 && rand() < 0.35) {
+        const back = u.pos.clone().addScaledVector(u.heading, -0.12 * u.obj.scale.x / 0.2);
+        const side = new THREE.Vector3().crossVectors(u.heading, u.uvec).multiplyScalar((rand() - 0.5) * 0.05);
+        this.fx.smoke.emit(back.add(side), side.multiplyScalar(0.6), new THREE.Color(0xe8f4ff), 0.035 * u.obj.scale.x / 0.2, 2.0, 2.0, 0.2, 0.35);
+      }
       if (u.sweep && u.alive) u.sweep.rotation.z -= dt * 1.5;
       if (u.cov) u.cov.visible = u.alive && this.layers.coverage;
       if (u.jam) { u.jam.material.uniforms.t.value = this.t; u.jam.visible = !!(u.jamOn && u.alive && this.layers.jamming); }

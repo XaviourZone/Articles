@@ -289,3 +289,22 @@ h6.pro { color: var(--ok) !important; } h6.con { color: var(--crit) !important; 
 
 .fi.phs span { color: var(--acc); font-weight: 700; }
 @media (max-width: 860px) { body.ins-open #thCard, body.ins-open #feedWrap { display: none; } #thCard.collapsed { padding: 6px 10px; } }
+
+/* ===== v3: compact HUD ===== */
+#thCard { width: 300px; padding: 6px 8px 6px 8px; max-height: calc(100vh - 200px); border-left-width: 1px; }
+#thCard.collapsed #thCardBody { display: none; } #thCard.collapsed { width: auto; } #thCard.collapsed::before { content: 'AI DUELS'; font-size: 11px; letter-spacing: 2px; color: var(--acc); padding-right: 18px; }
+.duel { padding: 5px 0; border-bottom: 1px dashed var(--line); } .duel:last-child { border: 0; }
+.duel.alert { box-shadow: inset 3px 0 0 #ff2d55; padding-left: 6px; }
+.dh { display: flex; gap: 6px; align-items: center; } .dh b { font-size: 12px; letter-spacing: 1.5px; color: #fff; } .dh span { font-family: var(--mono); font-size: 9.5px; color: var(--acc); margin-left: auto; }
+.lv { width: 7px; height: 7px; border-radius: 50%; background: #445; } .lv[data-level="1"] { background: #3ddc97; } .lv[data-level="2"] { background: #c6e34a; } .lv[data-level="3"] { background: #ffc14d; } .lv[data-level="4"] { background: #ff8a3d; } .lv[data-level="5"] { background: #ff2d55; animation: blink .8s infinite; }
+.ds { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin-top: 3px; }
+.ds .nat { padding: 1px 6px; font-size: 11px; } .ds .nat b { font-weight: 700; }
+.dm { font-family: var(--mono); font-size: 10px; color: var(--mute); margin-left: auto; } .dm em { font-style: normal; color: #fff; }
+.dvs { font-size: 8.5px; letter-spacing: 3px; color: var(--mute); text-align: center; margin: 1px 0; }
+#feedWrap { width: min(380px, 60vw); } #feed { max-height: 110px; } .fi { font-size: 12px; padding: 2px 8px; }
+#feedWrap.collapsed #feed { max-height: 0; }
+#tourCap { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); font-size: 13px; letter-spacing: .5px; color: #dfeefa; background: rgba(2, 8, 16, .65); border: 1px solid var(--line); padding: 4px 12px; border-radius: 20px; opacity: 0; transition: opacity .5s; pointer-events: none; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+#tourCap.show { opacity: 1; } #tourCap .rec { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff2d55; margin-right: 7px; animation: blink 1.2s infinite; }
+.alertcard { padding: 8px 12px; } .alertcard .ab { font-size: 13px; } .alertcard .steps { display: none; }
+#alerts { width: min(440px, 90vw); }
+@media (max-width: 860px) { #tourCap { bottom: 92px; font-size: 11px; } #feedWrap { width: calc(100% - 24px); } }

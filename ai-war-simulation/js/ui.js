@@ -34,7 +34,7 @@ export class UI {
     $('#feedToggle').onclick = () => $('#feedWrap').classList.toggle('collapsed');
     $('#thCardToggle').onclick = () => $('#thCard').classList.toggle('collapsed');
     this.buildTheatreBar(); this.buildTimeline(); this.buildLegend();
-    if (matchMedia('(max-width: 860px)').matches) $('#thCard').classList.add('collapsed');
+    $('#feedWrap').classList.add('collapsed'); if (matchMedia('(max-width: 860px)').matches) $('#thCard').classList.add('collapsed');
     sim.on('feed', e => this.addFeed(e));
     sim.on('phase', () => this.renderTheatreBar());
     sim.on('alert', a => this.alert(a));
@@ -63,22 +63,14 @@ export class UI {
     }
   }
   renderTheatreCard(force) {
-    const card = $('#thCard'); const k = this.theatre === 'ALL' ? this.api.focusTheatre() : this.theatre;
-    if (!k) return;
-    const T = THEATRES[k], s = this.sim.th[k];
-    const blocks = ['A', 'B'].map(b => {
+    const keys = [this.theatre === 'ALL' ? (this.api.focusTheatre() || 'EUR') : this.theatre];
+    const fmtK = (n) => n >= 1000 ? (n / 1000).toFixed(1) + 'k' : n;
+    const side = (k, b) => {
       const st = this.sim.stats[k + '-' + b];
-      const units = this.sim.units.filter(u => u.th === k && u.bloc === b && u.type !== 'city');
-      const alive = units.filter(u => u.alive).length;
-      return `<div class="bloc"><div class="bn">${T[b].map(n => `<button class="nat" data-core="${k}:${n}" style="--c:${NATIONS[n].color}">${flag(n)}${NATIONS[n].name}</button>`).join('')}</div>
-        <div class="ai">${T[b].map(n => NATIONS[n].ai).join(' + ')}</div>
-        <div class="fg"><div><b>${st.dps.toLocaleString()}</b><small>decisions/s</small></div><div><b>${st.tracks}</b><small>tracks</small></div><div><b>${st.intHit}/${st.intAtt}</b><small>intercepts</small></div><div><b>${st.fired}</b><small>fired</small></div><div><b>${alive}/${units.length}</b><small>units</small></div><div><b>${st.kills}</b><small>kills</small></div></div></div>`;
-    }).join('<div class="vs">VS</div>');
-    const html = `<div class="th-h"><b>${T.name}</b><span class="ph">${s.phase >= 0 ? PHASES[s.phase].name : 'STANDBY'}</span></div>
-      <div class="th-status ${T.status.startsWith('ACTIVE') ? 'live' : 'hypo'}">${esc(T.status)}</div>
-      <div class="th-body">${blocks}<div class="th-scn">${esc(T.scenario)}</div></div>`;
+      return `<div class="ds">${THEATRES[k][b].map(n => `<button class="nat" data-core="${k}:${n}" style="--c:${NATIONS[n].color}" title="${NATIONS[n].name} — ${NATIONS[n].aiFull}">${flag(n)}<b>${NATIONS[n].ai}</b></button>`).join('')}<span class="dm"><em>${fmtK(st.dps)}</em>/s · 🛡 ${st.intHit}/${st.intAtt} · ✖ ${st.kills}</span></div>`;
+    };
+    const html = keys.map(k => { const s = this.sim.th[k]; return `<div class="duel ${s.alert ? 'alert' : ''}"><div class="dh"><b>${THEATRES[k].short}</b><span>${s.phase >= 0 ? PHASES[s.phase].name : 'STANDBY'}</span><i class="lv" data-level="${s.phase >= 0 ? s.esc : 0}"></i></div>${side(k, 'A')}<div class="dvs">AI vs AI</div>${side(k, 'B')}${keys.length === 1 ? `<div class="th-status ${THEATRES[k].status.startsWith('ACTIVE') ? 'live' : 'hypo'}">${esc(THEATRES[k].status)}</div>` : ''}</div>`; }).join('');
     if (force || this._thHtml !== html) { $('#thCardBody').innerHTML = html; this._thHtml = html; $$('#thCardBody [data-core]').forEach(b => b.onclick = () => { const [th, n] = b.dataset.core.split(':'); const c = this.sim.units.find(u => u.th === th && u.nat === n && u.type === 'core'); if (c) this.api.selectUnit(c); }); }
-    card.style.setProperty('--c', NATIONS[T.A[0]].color);
   }
   buildTimeline() {
     const tl = $('#tlMarks'); tl.innerHTML = '';
@@ -104,7 +96,7 @@ export class UI {
     d.innerHTML = `<time>${fmtT(e.t)}</time>${e.th ? `<em>${THEATRES[e.th].short}</em>` : ''}<span>${esc(e.text)}</span>`;
     if (this.theatre !== 'ALL' && e.th && e.th !== this.theatre) d.style.display = 'none';
     this.feedEl.prepend(d);
-    while (this.feedEl.children.length > 80) this.feedEl.lastChild.remove();
+    while (this.feedEl.children.length > 40) this.feedEl.lastChild.remove();
   }
   alert(a) {
     const d = document.createElement('div');
@@ -114,13 +106,13 @@ export class UI {
     d.querySelector('.x').onclick = () => d.remove();
     this.alerts.prepend(d);
     if (a.steps) [...d.querySelectorAll('li')].forEach((li, i) => setTimeout(() => li.classList.add('done'), 900 + i * 1500));
-    while (this.alerts.children.length > 2) this.alerts.lastChild.remove();
-    setTimeout(() => d.classList.add('fade'), 12000); setTimeout(() => d.remove(), 13000);
+    while (this.alerts.children.length > 1) this.alerts.lastChild.remove();
+    setTimeout(() => d.classList.add('fade'), 8000); setTimeout(() => d.remove(), 9000);
     this.api.onAlert(a);
   }
   updateHUD() {
     const s = this.sim;
-    $('#clock').textContent = fmtT(s.t);
+    const rem = this.api.remaining(); $('#clock').textContent = s.over ? 'END' : `${Math.floor(rem / 60)}:${String(Math.floor(rem % 60)).padStart(2, '0')} left`;
     const g = s.escGlobal();
     $$('#esc i').forEach((el, i) => el.classList.toggle('on', i < g));
     $('#escLabel').textContent = ['', 'TENSION', 'GREY-ZONE', 'CONFLICT', 'MAJOR WAR', 'NUCLEAR ALERT'][g];

@@ -10,7 +10,7 @@ import { FX } from './fx.js';
 import { Sim } from './sim.js';
 import { UI } from './ui.js';
 import { iconTexture } from './units.js';
-import { THEATRES, NATIONS } from './data.js';
+import { THEATRES, NATIONS, SIM_END, PROJ } from './data.js';
 
 export async function start(progress) {
   const stage = document.getElementById('stage');
@@ -48,12 +48,13 @@ export async function start(progress) {
   controls.minDistance = 101.5; controls.maxDistance = 520;
   controls.rotateSpeed = 0.45; controls.zoomSpeed = 0.9; controls.enablePan = false;
 
-  const state = { speed: 1, paused: true, auto: true, manualUntil: 0, follow: true, selected: null, focus: null, focusT: -99, focusPri: 0, focusTh: null, started: false, angle: 0, theatre: 'ALL', cycleT: 0, cycleIdx: 0 };
+  const state = { speed: SIM_END / 60, dur: 60, tour: { shot: null, n: 0 }, paused: true, auto: true, manualUntil: 0, follow: true, selected: null, focus: null, focusT: -99, focusPri: 0, focusTh: null, started: false, angle: 0, theatre: 'ALL', cycleT: 0, cycleIdx: 0 };
   let linkDirty = true;
   const iconCache = {};
 
   const api = {
-    setSpeed: (s) => { state.speed = s; if (state.paused) { state.paused = false; document.getElementById('btnPause').innerHTML = '❚❚'; } },
+    setSpeed: (secs) => { state.dur = secs; state.speed = SIM_END / secs; if (state.paused) { state.paused = false; document.getElementById('btnPause').innerHTML = '❚❚'; } },
+    remaining: () => Math.max(0, (SIM_END - sim.t) / state.speed),
     togglePause: () => (state.paused = !state.paused),
     toggleAuto: () => { state.auto = !state.auto; state.manualUntil = 0; return state.auto; },
     toggleFollow: () => { state.follow = !state.follow; if (!state.follow) releaseTarget(); return state.follow; },
@@ -61,7 +62,7 @@ export async function start(progress) {
     layersChanged: () => { linkDirty = true; world.bordersAll.visible = world.bordersWar.visible = sim.layers.borders; },
     selectUnit: (u) => ui.select(u),
     onSelect: (u) => { state.selected = u; linkDirty = true; if (u) { state.follow = true; flyToUnit(u); } else releaseTarget(); },
-    onTheatre: (k, fly) => { state.theatre = k; if (k !== 'ALL' && fly) { state.manualUntil = performance.now() + 6000; flyToTheatre(k); } },
+    onTheatre: (k, fly) => { state.theatre = k; state.tour.shot = null; if (k !== 'ALL' && fly) { state.manualUntil = performance.now() + 5000; flyToTheatre(k); } },
     focusTheatre: () => state.theatre !== 'ALL' ? state.theatre : (state.focusTh || Object.keys(THEATRES)[state.cycleIdx % 4]),
     iconURL: (type, nat = 'USA') => { const k = type + nat; if (!iconCache[k]) iconCache[k] = iconTexture(nat, type).image.toDataURL(); return iconCache[k]; },
     onAlert: (a) => { if (!state.selected && (state.theatre === 'ALL' || state.theatre === a.th)) { state.focusTh = a.th; flyToTheatre(a.th, 1.8); state.manualUntil = performance.now() + 7000; } },
@@ -118,7 +119,8 @@ export async function start(progress) {
     for (const h of hits) { let o = h.object; while (o && !o.userData.unit) o = o.parent; if (o) return o.userData.unit; }
     return null;
   }
-  controls.addEventListener('start', () => { state.manualUntil = performance.now() + 15000; fly = null; });
+  controls.addEventListener('start', () => { state.manualUntil = performance.now() + 9000; fly = null; state.tour.shot = null; cap.classList.remove('show'); });
+  const cap = document.getElementById('tourCap');
 
   function resize() {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -132,6 +134,67 @@ export async function start(progress) {
   const clock = new THREE.Clock();
   const tmp = new THREE.Vector3(), camDir = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   let linkAcc = 0, hudAcc = 0, wall = 0;
+  // ---------- cinematic auto-tour ----------
+  const thKeys = Object.keys(THEATRES);
+  function pickChase(k) {
+    const recent = sim.projs.filter(p => p.alive && p.th === k && !p.K.interceptor && p.mesh && sim.t - p.t0 < 1.5 && (p.t0 + p.dur - sim.t) > 2.5);
+    if (recent.length && Math.random() < 0.55) { const p = recent[Math.floor(Math.random() * recent.length)]; return { proj: p, label: `${p.label} · launched by ${p.launcher.N.name}`, color: p.launcher.N.color }; }
+    const pools = [
+      sim.units.filter(u => u.alive && u.th === k && (u.type === 'bomber' || u.type === 'fighter') && u.route),
+      sim.units.filter(u => u.alive && u.th === k && (u.type === 'carrier' || u.type === 'amphib' || u.isLead)),
+      sim.units.filter(u => u.alive && u.th === k && ['helo', 'awacs', 'tanker', 'mpa', 'male_drone'].includes(u.type)),
+      sim.units.filter(u => u.alive && u.th === k && ['tank', 'lrsam', 'mrsam', 'bmd', 'dome', 'mlrs', 'cruise'].includes(u.type)),
+    ].filter(p => p.length);
+    if (!pools.length) return null;
+    const pool = pools[Math.floor(Math.random() * Math.min(pools.length, 3))];
+    const u = pool[Math.floor(Math.random() * pool.length)];
+    return { unit: u, label: `${u.name} · ${u.N.name} · ${u.N.ai} AI`, color: u.N.color };
+  }
+  function newShot() {
+    const T = state.tour; T.n++;
+    const k = state.theatre !== 'ALL' ? state.theatre : thKeys[Math.floor(T.n / 3) % 4];
+    state.focusTh = k; state.cycleIdx = thKeys.indexOf(k);
+    const hot = state.focus && sim.t - state.focusT < 4 && state.focusPri >= 3 && state.focusTh === k;
+    if (hot) { const ev = [...sim.feed].reverse().find(e => e.th === k && (e.level === 'crit' || e.level === 'warn')); return { type: 'event', pos: state.focus.clone(), dur: 5, k, label: ev ? ev.text.slice(0, 90) : THEATRES[k].name, color: ev && ev.nat ? NATIONS[ev.nat].color : '#ffb3c1' }; }
+    if (T.n % 3 === 0) return { type: 'overview', k, dur: 6, label: `${THEATRES[k].name} — theatre overview` };
+    const c = pickChase(k);
+    if (!c) return { type: 'overview', k, dur: 6, label: `${THEATRES[k].name} — theatre overview` };
+    return { type: 'chase', ...c, k, dur: c.proj ? 5 : 7, side: Math.random() < 0.5 ? -1 : 1, h: 0.9 + Math.random() * 0.9, back: 1.6 + Math.random() * 1.4, orbit: Math.random() * 6.28 };
+  }
+  function tour(dt) {
+    const T = state.tour;
+    if (!T.shot || T.t > T.shot.dur || (T.shot.proj && !T.shot.proj.alive && T.t > 1.2) || (T.shot.unit && !T.shot.unit.alive && T.t > 2)) {
+      T.shot = newShot(); T.t = 0;
+      cap.innerHTML = `<span class="rec"></span>AUTO TOUR · <b style="color:${T.shot.color || '#7cf7ff'}">${T.shot.label}</b>`; cap.classList.add('show');
+    }
+    T.t += dt;
+    const sh = T.shot, ease = 1 - Math.exp(-dt * 1.6);
+    if (sh.type === 'chase') {
+      const subj = sh.proj ? sh.proj.pos : sh.unit.pos;
+      let fwd;
+      if (sh.proj) fwd = sim.posAt(sh.proj, sim.t + 0.1, new THREE.Vector3()).sub(sh.proj.pos);
+      else fwd = sh.unit.heading.clone();
+      const n = subj.clone().normalize();
+      fwd.sub(n.clone().multiplyScalar(fwd.dot(n))); if (fwd.lengthSq() < 1e-8) fwd.set(0, 1, 0).sub(n.clone().multiplyScalar(n.y)); fwd.normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, n);
+      sh.orbit += dt * 0.12;
+      const dist = sh.unit && ['carrier', 'amphib'].includes(sh.unit.type) ? 1.6 : sh.unit && ['tank', 'lrsam', 'mrsam', 'bmd', 'dome', 'mlrs', 'cruise'].includes(sh.unit.type) ? 0.7 : 1;
+      const want = subj.clone().addScaledVector(n, sh.h * dist).addScaledVector(fwd, -sh.back * dist * Math.cos(sh.orbit * 0.5)).addScaledVector(right, sh.side * sh.back * dist * 0.8);
+      controls.target.lerp(subj, Math.min(1, dt * 4));
+      camera.position.lerp(want, ease);
+      controls.minDistance = 0.4;
+    } else {
+      const c = sh.type === 'event' ? sh.pos.clone().normalize() : camPosFor(...THEATRES[sh.k].center, 1).normalize();
+      const len = sh.type === 'event' ? 128 : THEATRES[sh.k].dist;
+      controls.target.lerp(new THREE.Vector3(), ease);
+      const cur = camera.position.clone().sub(controls.target); const L0 = cur.length(); cur.normalize();
+      const desired = c.addScaledVector(Y, -0.1).normalize().applyAxisAngle(c, T.t * 0.02);
+      cur.lerp(desired, ease * 0.8).normalize();
+      camera.position.copy(controls.target).addScaledVector(cur, L0 + (len - L0) * ease * 0.7);
+      if (controls.target.lengthSq() < 0.5) controls.minDistance = R + 1.2;
+    }
+  }
+
   function frame() {
     requestAnimationFrame(frame);
     const raw = clock.getDelta(); const rdt = Math.min(0.05, raw); wall += rdt; const realDt = Math.min(0.25, raw);
@@ -156,27 +219,21 @@ export async function start(progress) {
       camera.position.copy(p);
       if (k >= 1) { if (fly.release || !fly.unit) { controls.target.set(0, 0, 0); controls.minDistance = 101.5; } fly = null; }
     } else if (state.selected && state.follow) {
+      cap.classList.remove('show'); state.tour.shot = null;
       const d = state.selected.pos.clone().sub(controls.target); controls.target.add(d); camera.position.add(d);
-    } else if (state.started && state.auto && !manual && controls.target.lengthSq() < 0.01) {
-      const cur = camera.position.clone(); const len = cur.length(); cur.normalize();
-      let desired, targetLen;
-      const hot = state.focus && sim.t - state.focusT < 6 && (state.theatre === 'ALL' || state.focusTh === state.theatre) && (state.theatre === 'ALL' || state.focus.clone().normalize().angleTo(camPosFor(...THEATRES[state.theatre].center, 1).normalize()) < 0.2);
-      if (hot) { desired = state.focus.clone().normalize(); targetLen = state.focusPri >= 3 ? 128 : 140; }
-      else {
-        const k = state.theatre !== 'ALL' ? state.theatre : Object.keys(THEATRES)[state.cycleIdx % 4];
-        state.cycleT += rdt; if (state.theatre === 'ALL' && state.cycleT > 16) { state.cycleT = 0; state.cycleIdx++; }
-        const T = THEATRES[k]; desired = camPosFor(T.center[0], T.center[1], 1).normalize(); targetLen = T.dist + 15;
-        state.focusTh = k;
-      }
-      // keep a slight southern tilt so we look across, not straight down
-      desired.addScaledVector(Y, -0.12).normalize();
-      cur.lerp(desired, Math.min(1, rdt * (hot ? 0.9 : 0.35))).normalize();
-      camera.position.copy(cur.multiplyScalar(len + (targetLen - len) * Math.min(1, rdt * 0.5)));
+    } else if (state.started && state.auto && !manual) {
+      tour(rdt);
     } else if (!state.started) {
       state.angle += rdt * 0.06;
       camera.position.set(Math.sin(state.angle + 1.2) * 300, 95, Math.cos(state.angle + 1.2) * 300);
     }
+    // adaptive orbit controls: slow down near the surface so the globe never "runs away"
+    const tgtCenter = controls.target.lengthSq() < 1;
+    const hgt = tgtCenter ? camera.position.length() - R : camera.position.distanceTo(controls.target);
+    if (tgtCenter) { controls.rotateSpeed = THREE.MathUtils.clamp(hgt / 330, 0.004, 0.5); controls.zoomSpeed = THREE.MathUtils.clamp(hgt / 70, 0.2, 1.0); if (!fly) controls.minDistance = R + 1.2; controls.maxDistance = 520; }
+    else { controls.rotateSpeed = 0.55; controls.zoomSpeed = 0.7; controls.maxDistance = 520; }
     controls.update();
+    if (camera.position.length() < R + 0.25) camera.position.setLength(R + 0.25);
 
     // sun: lit from the camera's upper-left so theatres are in daylight, night side visible on the limb
     camDir.copy(camera.position).normalize();
@@ -190,11 +247,24 @@ export async function start(progress) {
       const facing = tmp.dot(u.uvec) > -0.2 || u.alt > 10;
       const near = tmp.length();
       u.icon.visible = facing && sim.layers.labels && (u.alive || near < 60 || u === state.selected);
-      const s = u.icon.userData.base * (near < 6 ? 0.6 : 1) * (u === state.selected ? 1.5 : 1) * (camLen > 230 ? 0.5 : camLen > 170 ? 0.7 : 1);
+      const s = u.icon.userData.base * (near < 6 ? 0.6 : 1) * (u === state.selected ? 1.5 : 1) * (camLen > 230 ? 0.5 : camLen > 170 ? 0.7 : 0.85);
       u.icon.scale.set(s, s, 1);
-      u.obj.visible = facing && near < 45 && (u.alive || !u.falling);
+      const zf = THREE.MathUtils.clamp((camLen - R) / 11, 1, 3.2);
+      if (u.obj.userData.base) u.obj.scale.setScalar(u.obj.userData.base * (u.T.cat === 'c2' || ['city', 'airbase', 'icbm', 'ncb'].includes(u.type) ? Math.min(zf, 1.4) : zf));
+      u.obj.visible = facing && near < 75 && (u.alive || !u.falling);
+      if (u.obj.visible && near < 40 && u !== state.selected) { u.icon.scale.multiplyScalar(0.55); u.icon.material.opacity = 0.7; } else u.icon.material.opacity = 1;
     }
-    for (const l of world.labels.children) { l.visible = l.userData.normal.dot(camDir) > 0.25 && sim.layers.labels; }
+    // fade map overlays when zoomed in close so models & terrain read clearly
+    const hNear = THREE.MathUtils.clamp((camLen - R - 4) / 30, 0, 1);
+    world.earthMat.uniforms.tintAmt.value = 0.2 * hNear;
+    world.earthMat.uniforms.detail.value = 1 - THREE.MathUtils.clamp((camLen - R - 2) / 25, 0, 1);
+    world.clouds.material.uniforms.op.value = 0.36 * THREE.MathUtils.clamp((camLen - R - 3) / 25, 0, 1);
+    for (const u of sim.units) if (u.jam && u.jam.visible && camLen - R < 14) u.jam.visible = false;
+    world.bordersWar.material.opacity = 0.25 + 0.7 * hNear; world.bordersAll.material.opacity = 0.12 + 0.14 * hNear;
+    for (const u of sim.units) if (u.cov) { u.cov.userData.shell.material.opacity = 0.035 * hNear; u.cov.children.forEach(c => { if (c !== u.cov.userData.shell) c.material.opacity = (c.material.wireframe ? 0.045 : 0.32) * (0.25 + 0.75 * hNear); }); }
+    for (const l of sim.linkLayer.children) l.material.opacity *= (0.3 + 0.7 * hNear);
+    for (const l of world.lines) if (!l.isSprite) l.scale.setScalar(1);
+    for (const l of world.labels.children) { l.visible = l.userData.normal.dot(camDir) > 0.25 && sim.layers.labels && camLen - R > 14; }
     for (const l of world.lines) if (l.isSprite) l.visible = l.userData.normal.dot(camDir) > 0.3;
 
     linkAcc += rdt; if (linkAcc > 0.4 || linkDirty) { linkAcc = 0; linkDirty = false; sim.rebuildLinks(state.selected); }
@@ -208,7 +278,7 @@ export async function start(progress) {
 
   return {
     spectate() {
-      state.started = true; state.paused = false; flyToTheatre('EUR', 3); state.manualUntil = performance.now() + 4000;
+      state.started = true; state.paused = false; flyToTheatre('EUR', 3); state.manualUntil = performance.now() + 3200;
       document.getElementById('hud').classList.add('show');
       ui.updateHUD();
     },

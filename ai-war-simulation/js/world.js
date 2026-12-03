@@ -64,10 +64,10 @@ export async function buildWorld(scene, progress, renderer) {
   progress('Compiling Earth shaders…', 0.7);
   const sunDir = new THREE.Vector3(1, 0.4, 0.6).normalize();
   const earthMat = new THREE.ShaderMaterial({
-    uniforms: { day: { value: day }, night: { value: night }, brc: { value: brc }, nrm: { value: nrm }, tint: { value: tint }, sun: { value: sunDir }, tintAmt: { value: 0.2 }, time: { value: 0 } },
+    uniforms: { day: { value: day }, night: { value: night }, brc: { value: brc }, nrm: { value: nrm }, tint: { value: tint }, sun: { value: sunDir }, tintAmt: { value: 0.2 }, time: { value: 0 }, detail: { value: 0 } },
     vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vP;
       void main(){ vUv=uv; vN=normalize(mat3(modelMatrix)*normal); vec4 wp=modelMatrix*vec4(position,1.); vP=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
-    fragmentShader: `uniform sampler2D day, night, brc, nrm, tint; uniform vec3 sun; uniform float tintAmt; uniform float time;
+    fragmentShader: `uniform sampler2D day, night, brc, nrm, tint; uniform vec3 sun; uniform float tintAmt; uniform float time; uniform float detail;
       varying vec2 vUv; varying vec3 vN; varying vec3 vP;
       void main(){
         vec3 N0=normalize(vN);
@@ -81,6 +81,8 @@ export async function buildWorld(scene, progress, renderer) {
         vec4 m=texture2D(brc,vUv);
         float land=smoothstep(0.35,0.6,m.g);
         vec3 d=texture2D(day,vUv).rgb;
+        float dt1=texture2D(nrm,vUv*37.0).x, dt2=texture2D(brc,vUv*91.0).r;
+        d*=mix(1.0, 0.78+0.22*dt1+0.25*(dt2-0.5), detail*land);
         float lit=smoothstep(-0.18,0.35,ndl0);
         vec3 col=d*(0.04+0.92*max(ndl,0.0)*lit);
         vec3 nl=texture2D(night,vUv).rgb;
@@ -161,7 +163,7 @@ export async function buildWorld(scene, progress, renderer) {
   for (const L of LINES) {
     const pts = L.pts.map(([la, lo]) => llToVec(la, lo, 0.08));
     const curve = new THREE.CatmullRomCurve3(pts);
-    const geo = new THREE.TubeGeometry(curve, pts.length * 12, 0.06, 6, false);
+    const geo = new THREE.TubeGeometry(curve, pts.length * 12, 0.03, 6, false);
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: { c: { value: new THREE.Color(L.color) }, t: { value: 0 }, dash: { value: L.dash ? 1 : 0 } },
