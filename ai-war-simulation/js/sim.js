@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { NATIONS, THEATRES, TYPES, OOB, OOB_EXTRA, FLEETS, SATS, PROJ, PHASES, SIM_END, WEAPONS } from './data.js';
+import { NATIONS, THEATRES, TYPES, OOB, OOB_EXTRA, OOB_INDIA, FLEETS, SATS, PROJ, PHASES, SIM_END, WEAPONS } from './data.js';
 import { R, isLand, latLonToUnit, unitToLatLon } from './terrain.js';
-import { buildModel, iconTexture, buildCoverage, buildJammer, WRECK, missileMesh } from './units.js';
+import { buildModel, iconTexture, buildCoverage, buildJammer, WRECK, missileMesh, BRAIN_H } from './units.js';
+export const lp = (u) => u.type === 'core' ? u.pos.clone().addScaledVector(u.uvec, BRAIN_H * u.obj.scale.x) : u.pos;
 import { Trail, SOFT } from './fx.js';
 
 const D2R = Math.PI / 180;
@@ -86,6 +87,7 @@ export class Sim {
     };
     for (const o of OOB) mk(...o);
     for (const o of OOB_EXTRA) mk(...o);
+    for (const o of OOB_INDIA) mk(...o);
     for (const f of FLEETS) {
       let lead = null;
       f.ships.forEach(([type, name, dx = 0, dz = 0], i) => {
@@ -128,7 +130,7 @@ export class Sim {
   createVisual(u) {
     const obj = buildModel(u.nat, u.type, u.name);
     obj.userData.unit = u;
-    obj.userData.base = SPACE.has(u.type) ? 0.45 : u.type === 'city' ? 0.22 : u.type === 'airbase' ? 0.22 : MODEL_SCALE * (AIR.has(u.type) ? 1.2 : 1);
+    obj.userData.base = u.type === 'core' ? 0.55 : SPACE.has(u.type) ? 0.45 : u.type === 'city' ? 0.22 : u.type === 'airbase' ? 0.22 : MODEL_SCALE * (AIR.has(u.type) ? 1.2 : 1);
     obj.scale.setScalar(obj.userData.base);
     if (CONTRAIL.has(u.type)) { u.trail = new Trail(this.scene, 0xdfe9f2, 46); u.trail.line.material.opacity = 0.35; u.trail.line.material.blending = THREE.NormalBlending; }
     this.root.add(obj); u.obj = obj;
@@ -146,13 +148,21 @@ export class Sim {
       cone.position.y = -7; obj.add(cone); u.cone = cone;
     }
     if (u.type === 'ew') { u.jam = buildJammer(u.T.jamRange); u.jam.visible = false; this.root.add(u.jam); }
-    if (u.T.cat === 'strategic' || u.type === 'core') {
+    if (u.type === 'core') {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+      g.textAlign = 'center'; g.shadowColor = '#000'; g.shadowBlur = 10;
+      g.font = '800 44px Rajdhani, Segoe UI, sans-serif'; g.fillStyle = u.N.color; g.fillText(u.N.name.split(' (')[0].toUpperCase() + ' · AI MODEL', 256, 52);
+      g.font = '600 30px Rajdhani, Segoe UI, sans-serif'; g.fillStyle = '#dfeefa'; g.fillText(u.N.ai, 256, 98);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      u.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, sizeAttenuation: false })); u.label.scale.set(0.16, 0.04, 1); u.label.renderOrder = 11; this.root.add(u.label);
+    }
+    if (u.T.cat === 'strategic') {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: u.type === 'core' ? new THREE.Color(u.N.color) : 0xffe14d, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.2; obj.add(ring); u.ring = ring;
     }
     this.placeUnit(u);
   }
-  disposeUnit(u) { this.root.remove(u.obj); this.root.remove(u.icon); if (u.cov) this.root.remove(u.cov); if (u.jam) this.root.remove(u.jam); if (u.trail) u.trail.dispose(); }
+  disposeUnit(u) { if (u.label) this.root.remove(u.label); this.root.remove(u.obj); this.root.remove(u.icon); if (u.cov) this.root.remove(u.cov); if (u.jam) this.root.remove(u.jam); if (u.trail) u.trail.dispose(); }
 
   placeUnit(u) {
     const p = latLonToUnit(u.lat, u.lon); u.uvec.set(p[0], p[1], p[2]);
@@ -277,8 +287,8 @@ export class Sim {
     const P = [u.pos.clone()];
     if (u.via) P.push(u.via.pos.clone());
     if (u.peers?.length && u.link.includes('mesh')) P.push(u.peers[0].pos.clone());
-    if (u.parent) P.push(u.parent.pos.clone());
-    if (u.parent && u.parent.parent) P.push(u.parent.parent.pos.clone());
+    if (u.parent) P.push(lp(u.parent).clone());
+    if (u.parent && u.parent.parent) P.push(lp(u.parent.parent).clone());
     return up ? P : P.reverse();
   }
   updatePulses(dt) {
@@ -296,41 +306,46 @@ export class Sim {
     this.pulsePts.visible = this.layers.pulses;
   }
 
-  rebuildLinks(selected) {
-    for (const c of [...this.linkLayer.children]) { this.linkLayer.remove(c); c.geometry.dispose(); c.material.dispose(); }
-    const make = (pairs, opacity) => {
+  rebuildLinks(selected, th) {
+    for (const c of [...this.linkLayer.children]) { this.linkLayer.remove(c); c.geometry.dispose(); }
+    this.linkMat ||= new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+      uniforms: { time: { value: 0 }, op: { value: 1 } },
+      vertexShader: `attribute float aT; attribute float aW; varying float vT; varying float vW; varying vec3 vC; void main(){ vT=aT; vW=aW; vC=color; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `uniform float time; uniform float op; varying float vT; varying float vW; varying vec3 vC; void main(){ float f=fract(vT*5.0-time*1.4); float pulse=smoothstep(0.7,1.0,f); gl_FragColor=vec4(vC*(0.7+1.6*pulse), op*vW*(0.25+0.75*pulse)); }`,
+    });
+    const make = (pairs) => {
       if (!pairs.length) return;
-      const pos = [], col = [];
-      for (const [a, b, c] of pairs) {
-        const pts = arcPoints(a, b, 14, 0.14); const cc = new THREE.Color(c);
-        for (let i = 0; i < pts.length - 1; i++) { pos.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z); col.push(cc.r, cc.g, cc.b, cc.r, cc.g, cc.b); }
+      const pos = [], col = [], at = [], aw = [];
+      for (const [a, b, c, w] of pairs) {
+        const pts = arcPoints(a, b, 16, 0.14); const cc = new THREE.Color(c);
+        for (let i = 0; i < pts.length - 1; i++) { pos.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z); col.push(cc.r, cc.g, cc.b, cc.r, cc.g, cc.b); at.push(i / (pts.length - 1), (i + 1) / (pts.length - 1)); aw.push(w, w); }
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
-      l.frustumCulled = false; this.linkLayer.add(l);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1)); g.setAttribute('aW', new THREE.Float32BufferAttribute(aw, 1));
+      const l = new THREE.LineSegments(g, this.linkMat); l.frustumCulled = false; l.renderOrder = 3; this.linkLayer.add(l);
     };
     const linkCol = (u) => ({ ok: new THREE.Color(u.N.color).getHex(), sat: 0xb388ff, 'jam-sat': 0xff4081, mesh: 0xffa040, 'jam-mesh': 0xff4081, vlf: 0x4dd0e1, cyber: 0xff00ff })[u.link] ?? 0x888888;
-    const pairsFor = (u) => {
+    const pairsFor = (u, w) => {
       const out = []; const c = linkCol(u);
+      if (SPACE.has(u.type) && u.parent) { out.push([u.pos, lp(u.parent), u.type === 'sat_isr' ? 0x7cf7ff : 0xb388ff, Math.min(1, w * 1.8)]); return out; }
       if (!u.parent && !u.peers?.length) return out;
-      if (u.via) { out.push([u.pos, u.via.pos, c]); if (u.parent) out.push([u.via.pos, u.parent.pos, c]); }
-      else if (u.peers?.length && u.link.includes('mesh')) { for (const p of u.peers) out.push([u.pos, p.pos, c]); }
-      else if (u.parent) out.push([u.pos, u.parent.pos, c]);
+      if (u.via) { out.push([u.pos, u.via.pos, c, w]); if (u.parent) out.push([u.via.pos, lp(u.parent), c, w]); }
+      else if (u.peers?.length && u.link.includes('mesh')) { for (const p of u.peers) out.push([u.pos, p.pos, c, w]); }
+      else if (u.parent) out.push([u.pos, lp(u.parent), c, w]);
       return out;
     };
+    const pairs = [];
     if (this.layers.links) {
-      const pairs = [];
-      for (const u of this.units) if (u.alive && u.type !== 'city') pairs.push(...pairsFor(u));
-      make(pairs, 0.2);
-      make(this.allyLinks().map(([a, b]) => [a.pos, b.pos, 0xffffff]), 0.35);
+      for (const u of this.units) if (u.alive && u.type !== 'city' && (!th || u.th === th)) pairs.push(...pairsFor(u, 0.45));
+      for (const [a, b] of this.allyLinks()) if (!th || a.th === th) pairs.push([lp(a), lp(b), 0xffffff, 0.8]);
     }
     if (selected && selected.alive && selected.type !== 'city') {
-      const pairs = pairsFor(selected);
-      if (selected.parent && selected.parent.parent) pairs.push([selected.parent.pos, selected.parent.parent.pos, new THREE.Color(selected.N.color).getHex()]);
-      for (const s of this.units) if (s.alive && s.side === selected.side && s !== selected && (SENSOR_RANGE[s.type] >= 3 || s.type === 'sat_isr') && angU(s.uvec, selected.uvec) < 8) pairs.push([s.pos, selected.pos, 0x7cf7ff]);
-      for (const c of this.units) if (c.alive && c.parent === selected) pairs.push([c.pos, selected.pos, 0xffe066]);
-      make(pairs, 0.95);
+      pairs.push(...pairsFor(selected, 1));
+      if (selected.parent && selected.parent.parent) pairs.push([lp(selected.parent), lp(selected.parent.parent), new THREE.Color(selected.N.color).getHex(), 1]);
+      for (const s of this.units) if (s.alive && s.side === selected.side && s !== selected && (SENSOR_RANGE[s.type] >= 3 || s.type === 'sat_isr') && angU(s.uvec, selected.uvec) < 8) pairs.push([s.pos, lp(selected), 0x7cf7ff, 0.9]);
+      for (const c of this.units) if (c.alive && c.parent === selected) pairs.push([c.pos, lp(selected), 0xffe066, 0.8]);
     }
+    make(pairs);
   }
 
   // ================= logging =================
@@ -437,7 +452,7 @@ export class Sim {
   }
   damage(u, amt, by) {
     if (!u.alive) return;
-    u.hp -= amt; this.ulog(u, 'DAMAGE', `Hit — integrity ${Math.max(0, Math.round(u.hp / u.maxHp * 100))}%`);
+    u.hp -= amt * (u.N.armour || 1); this.ulog(u, 'DAMAGE', `Hit — integrity ${Math.max(0, Math.round(u.hp / u.maxHp * 100))}%`);
     if (u.hp <= 0) this.destroy(u, by);
     else if (u.hp < u.maxHp * 0.5 && !u.burning) { u.burning = true; this.fx.smokeColumn(u.pos, 30, 0.35); }
   }
@@ -531,6 +546,15 @@ export class Sim {
           if (rand() < 0.4) this.log(th, f.nat, `${f.name} fires on ${t.N.name} ${t.name}`, 'info');
         }
       }
+      // SATELLITE → AI MODEL → ASSETS data flow
+      const core = mine.find(u => u.type === 'core');
+      const sats = mine.filter(u => u.type === 'sat_isr');
+      if (core && sats.length && rand() < 0.6) {
+        const sat = pick(sats); this.sendPulse([sat.pos.clone(), lp(core).clone()], 0x7cf7ff, 1.8);
+        this.ulog(sat, 'DOWNLINK', `Imagery & tracks → ${core.N.ai} AI model (${(rand() * 40 + 5).toFixed(0)} MB, ${Math.round(80 + rand() * 120)} ms)`);
+        const tgt = pick(mine.filter(u => u.type !== 'core' && u.type !== 'city' && !SPACE.has(u.type)));
+        if (tgt && rand() < 0.6) this.later(0.25, () => { if (tgt.alive) this.sendPulse(this.pathOf(tgt, false), 0xffc14d, 1.6); });
+      }
       // REPORTS UP
       for (let i = 0; i < 2; i++) {
         const u = pick(mine); if (!u || u.type === 'city' || u.type === 'core') continue;
@@ -576,7 +600,7 @@ export class Sim {
   strike(launcher, kind, cats, label, opts = {}) {
     if (!launcher || !launcher.alive || launcher.ammo <= 0) return null;
     const rng = opts.maxRange ?? ({ cruise: 26, ballistic: 22, hypersonic: 26, drone: 22, antiship: 16, rocket: 3, shell: 1.6, atgm: 1.5, torpedo: 7 }[kind] || 10);
-    const c = this.chooseTarget(launcher.side, cats, launcher, rng);
+    const cap = { PAK: 8, YEM: 18 }[launcher.nat]; const c = this.chooseTarget(launcher.side, cats, launcher, cap ? Math.min(rng, cap) : rng);
     if (!c) return null;
     const N = launcher.N;
     const n = opts.salvo || 1;
@@ -590,6 +614,7 @@ export class Sim {
       launcher.last = { kind: 'strike', t: this.t, why: c.why, inputs: { 'Target': c.u.name, 'Target value': c.why.value.toFixed(2), 'Civilian proximity': c.why.civ.toFixed(2), 'Air-defence bubbles': c.why.defended, 'Est. success': c.why.pSucc.toFixed(2), 'Final score': c.why.score.toFixed(2) } };
       if (opts.announce || rand() < 0.3) this.log(launcher.th, launcher.nat, `${launcher.name} launches ${n > 1 ? n + '× ' : ''}${this.wname(launcher, kind)} at ${c.u.N.name} ${c.u.name}`, opts.announce ? 'warn' : 'info', opts.announce ? launcher.pos : null);
     };
+    { const core = this.units.find(u => u.alive && u.side === launcher.side && u.nat === launcher.nat && u.type === 'core'); const sat = this.units.find(u => u.alive && u.side === launcher.side && u.type === 'sat_isr'); if (core && sat) this.sendPulse([sat.pos.clone(), lp(core).clone()], 0x7cf7ff, 2.2); }
     this.order(launcher, label || 'STRIKE', `${c.u.name} · value ${c.why.value.toFixed(2)} · civ-risk ${c.why.civ.toFixed(2)} · score ${c.why.score.toFixed(2)}`, Math.round(55 + c.why.pSucc * 40), true, 'HIGH');
     this.later(N.humanDelay, fire);
     return true;
@@ -607,6 +632,8 @@ export class Sim {
     }
     for (const bloc of ['A', 'B']) {
       const side = th + '-' + bloc, me = U(u => u.side === side);
+      const tempo = NATIONS[THEATRES[th][bloc][0]].tempo || 1;
+      const every = (key, period) => { if ((this.cool[key] || 0) <= t) { this.cool[key] = t + period * tempo * (0.75 + rand() * 0.5); return true; } return false; };
       if (p === 2) {
         if (every('cm' + side, 4.2)) { const l = any(me.filter(u => u.type === 'cruise' && !u.kinds.includes('antiship'))); if (l) this.strike(l, pick(l.kinds), STRAT_CATS, 'DEEP STRIKE', { salvo: 1 + Math.floor(rand() * 2) }); }
         if (every('owa' + side, 8)) { const l = any(me.filter(u => u.type === 'owa')); if (l) this.strike(l, 'drone', STRAT_CATS, 'DRONE WAVE', { salvo: 3 + Math.floor(rand() * 4), announce: rand() < 0.5 }); }
@@ -672,14 +699,19 @@ export class Sim {
     at('ME', 222, 'de', () => { alert('ME', null, 'CEASEFIRE · MIDDLE EAST', 'Oman- and Qatar-mediated ceasefire. Mine-clearance corridor agreed in Hormuz; both sides’ AIs switch to defensive-only rules.'); this.log('ME', null, '🕊 Ceasefire — defensive-only rules of engagement', 'warn'); });
 
     // ===== SA =====
-    at('SA', 24, 'ew', () => { ew('SA'); this.log('SA', 'IND', 'IND ▸ D4 anti-drone systems and EW switch on along the LoC; PAK EW jams Indian drone links', 'warn', find('SA', 'IND', 'ew')?.pos); });
-    at('SA', 30, 'cy1', () => cyber('SA', find('SA', 'PAK', 'cyber'), find('SA', 'IND', 'node', /Akashteer/), 'PAK ▸ Cyber intrusion attempts against Indian air-defence networks — Akashteer node isolated briefly'));
-    at('SA', 36, 'cy2', () => cyber('SA', find('SA', 'IND', 'cyber'), find('SA', 'PAK', 'node', /Lahore/), 'IND ▸ Cyber operation degrades Pakistani corps communications in Lahore'));
-    at('SA', 44, 'loc', () => this.log('SA', null, '💥 Artillery duels flare across the Line of Control (Poonch, Uri, Kupwara, Neelum)', 'warn', V(latLonToUnit(33.9, 74.0)).multiplyScalar(R)));
-    at('SA', 50, 'iaf', () => { bomb(find('SA', 'IND', 'bomber'), [30.6, 74.2], 'cruise', ['airbase', 'lrsam', 'ewr', 'node'], 2); bomb(find('SA', 'PAK', 'bomber'), [26.5, 68.6], 'cruise', ['airbase', 'lrsam', 'ewr', 'node'], 2); });
-    at('SA', 112, 'navy', () => this.log('SA', null, '⚓ Indian carrier group and Pakistani navy manoeuvre in the Arabian Sea — anti-ship missiles readied', 'warn', find('SA', 'IND', 'carrier')?.pos));
-    at('SA', 196, 'thr', () => { strat('SA', true); alert('SA', null, 'NUCLEAR THRESHOLD · SOUTH ASIA', 'Both AIs flag that armoured advances and strikes on air bases could cross the other side’s stated red lines. Pakistan’s AI warns of <b>tactical nuclear (Nasr) readiness</b>; India’s AI flags <b>massive-retaliation doctrine</b>. Both leaderships order <b>alert only — no use</b>.', ['Strategic forces alert raised (both)', 'Leaders review AI escalation forecasts', 'DGMO hotline call scheduled']); this.log('SA', null, '☢ Nuclear forces on alert on both sides — humans hold release authority', 'crit', find('SA', 'PAK', 'ncb')?.pos); });
-    at('SA', 222, 'de', () => { strat('SA', false); alert('SA', null, 'CEASEFIRE · LoC', 'Directors General of Military Operations agree a ceasefire over the hotline — as in May 2025. AIs move to hold-fire; artillery along the LoC falls silent.'); this.log('SA', null, '🕊 DGMO hotline ceasefire — LoC guns silent', 'warn'); });
+    at('SA', 24, 'ew', () => { ew('SA'); this.log('SA', 'IND', 'IND ▸ IACCS & Akashteer fuse every radar into one picture; D4 anti-drone systems and EW blanket the LoC', 'warn', find('SA', 'IND', 'ew')?.pos); });
+    at('SA', 30, 'cy1', () => cyber('SA', find('SA', 'IND', 'cyber'), find('SA', 'PAK', 'node', /Lahore/), 'IND ▸ Defence Cyber Agency cuts Pakistani corps communications in Lahore'));
+    at('SA', 36, 'cy2', () => cyber('SA', find('SA', 'PAK', 'cyber'), find('SA', 'IND', 'node', /Akashteer/), 'PAK ▸ Cyber intrusion attempt on Akashteer — isolated in seconds, traffic rerouted via GSAT-7A'));
+    at('SA', 44, 'strikes', () => {
+      for (const b of this.units.filter(u => u.alive && u.th === 'SA' && u.nat === 'IND' && u.type === 'bomber')) bomb(b, lerpLL(b.home, [31.0, 73.6], 0.75), 'cruise', ['airbase', 'lrsam', 'ewr', 'node', 'mrsam'], 3);
+      for (const l of this.units.filter(u => u.alive && u.th === 'SA' && u.nat === 'IND' && u.type === 'cruise')) this.strike(l, 'cruise', ['airbase', 'lrsam', 'ewr', 'node', 'cruise'], 'BRAHMOS STRIKE', { salvo: 2, maxRange: 26 });
+      this.log('SA', 'IND', 'IND ▸ IACCS AI assigns BrahMos & SCALP-EG to Pakistani air bases and HQ-9 sites — Rafale and Su-30MKI strike packages launch', 'crit', find('SA', 'IND', 'core')?.pos);
+    });
+    at('SA', 56, 'pakresp', () => { for (const l of this.units.filter(u => u.alive && u.th === 'SA' && u.nat === 'PAK' && (u.type === 'mlrs' || u.type === 'cruise' || u.type === 'owa'))) this.strike(l, l.kinds[0], ['airbase', 'node', 'lrsam', 'mrsam'], 'RETALIATION', { salvo: 3, maxRange: 12 }); this.log('SA', 'PAK', 'PAK ▸ Fatah rockets and drone swarms fired at Indian air bases', 'warn', find('SA', 'PAK', 'mlrs')?.pos); });
+    at('SA', 62, 's400', () => this.log('SA', 'IND', 'IND ▸ S-400 ‘Sudarshan Chakra’, MRSAM & Akash layers intercept most of the incoming salvo — Akashteer cues guns onto the drones', 'warn', find('SA', 'IND', 'lrsam')?.pos));
+    at('SA', 112, 'navy', () => { this.log('SA', 'IND', 'IND ▸ INS Vikrant and INS Vikramaditya carrier groups close on Karachi — Western Fleet enforces a maritime blockade', 'crit', find('SA', 'IND', 'carrier')?.pos); for (const d of this.units.filter(u => u.alive && u.th === 'SA' && u.nat === 'IND' && u.type === 'destroyer')) this.strike(d, 'antiship', ['frigate', 'fac', 'ssn', 'aux'], 'BRAHMOS ANTI-SHIP', { salvo: 2, maxRange: 10 }); for (const f of this.units.filter(u => u.isLead && u.th === 'SA' && u.nat === 'IND' && u.circle)) f.circle.c = lerpLL(f.circle.c, [23.6, 66.0], 0.5); });
+    at('SA', 196, 'thr', () => { strat('SA', true); alert('SA', null, 'NUCLEAR THRESHOLD · SOUTH ASIA', 'With its air defence degraded and fleet bottled up, Pakistan’s AI flags <b>Nasr tactical-nuclear readiness</b>. India’s AI forecasts that India’s second-strike forces (Agni, INS Arighaat) make any use self-defeating. Both leaderships order <b>alert only — no use</b>.'); this.log('SA', null, '☢ Nuclear forces on alert — humans hold release authority', 'crit', find('SA', 'PAK', 'ncb')?.pos); });
+    at('SA', 222, 'de', () => { strat('SA', false); alert('SA', 'IND', 'CEASEFIRE · LoC', 'Pakistan’s DGMO calls India’s DGMO on the hotline and a ceasefire is agreed. India’s AI moves to hold-fire; guns along the LoC fall silent.'); this.log('SA', null, '🕊 DGMO hotline ceasefire — LoC guns silent', 'warn'); });
 
     // ===== PAC =====
     at('PAC', 0, 'drill', () => this.log('PAC', 'CHN', 'CHN ▸ Large joint exercise encircles Taiwan; coast guard and navy begin a quarantine pattern', 'warn', V(latLonToUnit(24, 121)).multiplyScalar(R)));
@@ -720,7 +752,7 @@ export class Sim {
       if (u.alive && SEA.has(u.type) && u.type !== 'ssn' && u.type !== 'ssbn' && u.obj.visible && dt > 0 && rand() < 0.35) {
         const back = u.pos.clone().addScaledVector(u.heading, -0.12 * u.obj.scale.x / 0.2);
         const side = new THREE.Vector3().crossVectors(u.heading, u.uvec).multiplyScalar((rand() - 0.5) * 0.05);
-        this.fx.smoke.emit(back.add(side), side.multiplyScalar(0.6), new THREE.Color(0xe8f4ff), 0.035 * u.obj.scale.x / 0.2, 2.0, 2.0, 0.2, 0.35);
+        this.fx.smoke.emit(back.add(side), side.multiplyScalar(0.6), new THREE.Color(0xe8f4ff), 0.02 * u.obj.scale.x / 0.2, 1.6, 1.8, 0.2, 0.3);
       }
       if (u.sweep && u.alive) u.sweep.rotation.z -= dt * 1.5;
       if (u.cov) u.cov.visible = u.alive && this.layers.coverage;

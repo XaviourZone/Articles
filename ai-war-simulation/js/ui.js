@@ -21,15 +21,15 @@ export class UI {
   constructor(sim, api) {
     this.sim = sim; this.api = api; this.sel = null; this.tab = 'overview'; this.theatre = 'ALL';
     this.feedEl = $('#feed'); this.alerts = $('#alerts');
-    $$('[data-speed]').forEach(b => b.onclick = () => { api.setSpeed(+b.dataset.speed); $$('[data-speed]').forEach(x => x.classList.toggle('active', x === b)); });
-    $('#btnPause').onclick = () => { const p = api.togglePause(); $('#btnPause').innerHTML = p ? '▶' : '❚❚'; $('#btnPause').classList.toggle('active', p); };
+    $('#btnNorth').onclick = () => api.northUp();
+    $('#btnFeed').onclick = () => { $('#feedWrap').classList.toggle('collapsed'); $('#btnFeed').classList.toggle('active', !$('#feedWrap').classList.contains('collapsed')); };
     $('#btnAuto').onclick = () => { const a = api.toggleAuto(); $('#btnAuto').classList.toggle('active', a); };
     $('#btnRestart').onclick = () => api.restart();
     $('#btnLayers').onclick = () => { $('#layers').classList.toggle('show'); $('#legend').classList.remove('show'); };
     $('#btnLegend').onclick = () => { $('#legend').classList.toggle('show'); $('#layers').classList.remove('show'); };
     $$('#layers input').forEach(i => i.onchange = () => { sim.layers[i.dataset.layer] = i.checked; api.layersChanged(); });
     $('#insClose').onclick = () => this.select(null);
-    $('#insFollow').onclick = () => { const f = api.toggleFollow(); $('#insFollow').classList.toggle('active', f); };
+    $('#insFollow').onclick = () => { if (this.sel) api.onSelect(this.sel); };
     $$('#insTabs [data-tab]').forEach(b => b.onclick = () => { this.tab = b.dataset.tab; $$('#insTabs [data-tab]').forEach(x => x.classList.toggle('active', x === b)); this.renderTab(true); });
     $('#feedToggle').onclick = () => $('#feedWrap').classList.toggle('collapsed');
     $('#thCardToggle').onclick = () => $('#thCard').classList.toggle('collapsed');
@@ -38,14 +38,15 @@ export class UI {
     sim.on('feed', e => this.addFeed(e));
     sim.on('phase', () => this.renderTheatreBar());
     sim.on('alert', a => this.alert(a));
-    sim.on('end', () => setTimeout(() => this.debrief(), 2000));
     this.lastRender = 0;
   }
-  reset() { this.feedEl.innerHTML = ''; this.alerts.innerHTML = ''; this.select(null); $('#debrief').classList.remove('show'); }
+  reset() { this.feedEl.innerHTML = ''; this.alerts.innerHTML = ''; this.select(null); }
 
   buildTheatreBar() {
     const bar = $('#thBar');
-    bar.innerHTML = `<button data-th="ALL" class="active"><b>🌐 ALL</b><small>world view</small></button>` + Object.entries(THEATRES).map(([k, T]) => `<button data-th="${k}"><b>${T.short}</b><small data-ph="${k}">standby</small><i class="dot" data-esc="${k}"></i></button>`).join('');
+    const vs = (k) => `${THEATRES[k].A.map(n => flag(n)).join('')}<span class="vsx">vs</span>${THEATRES[k].B.map(n => flag(n)).join('')}`;
+    const lbl = { EUR: 'Ukraine vs Russia', ME: 'Israel & US vs Iran', SA: 'India vs Pakistan', PAC: 'Taiwan · US · Japan vs China' };
+    bar.innerHTML = `<button data-th="ALL" class="active"><b>🌐 All zones</b><small>world view</small></button>` + Object.entries(THEATRES).map(([k, T]) => `<button data-th="${k}"><b>${vs(k)}</b><b class="zl">${lbl[k]}</b><small data-ph="${k}">standby</small><i class="dot" data-esc="${k}"></i></button>`).join('');
     $$('#thBar button').forEach(b => b.onclick = () => this.setTheatre(b.dataset.th, true));
   }
   setTheatre(k, fly) {
@@ -69,7 +70,8 @@ export class UI {
       const st = this.sim.stats[k + '-' + b];
       return `<div class="ds">${THEATRES[k][b].map(n => `<button class="nat" data-core="${k}:${n}" style="--c:${NATIONS[n].color}" title="${NATIONS[n].name} — ${NATIONS[n].aiFull}">${flag(n)}<b>${NATIONS[n].ai}</b></button>`).join('')}<span class="dm"><em>${fmtK(st.dps)}</em>/s · 🛡 ${st.intHit}/${st.intAtt} · ✖ ${st.kills}</span></div>`;
     };
-    const html = keys.map(k => { const s = this.sim.th[k]; return `<div class="duel ${s.alert ? 'alert' : ''}"><div class="dh"><b>${THEATRES[k].short}</b><span>${s.phase >= 0 ? PHASES[s.phase].name : 'STANDBY'}</span><i class="lv" data-level="${s.phase >= 0 ? s.esc : 0}"></i></div>${side(k, 'A')}<div class="dvs">AI vs AI</div>${side(k, 'B')}${keys.length === 1 ? `<div class="th-status ${THEATRES[k].status.startsWith('ACTIVE') ? 'live' : 'hypo'}">${esc(THEATRES[k].status)}</div>` : ''}</div>`; }).join('');
+    const edge = (k) => { const A = this.sim.stats[k + '-A'], B = this.sim.stats[k + '-B']; const a = A.kills + 1 + B.lost * 0.5, b = B.kills + 1 + A.lost * 0.5; if (A.kills + B.kills < 2) return ''; const w = Math.round(a / (a + b) * 100); const lead = a >= b ? THEATRES[k].A[0] : THEATRES[k].B[0]; return `<div class="edge"><i style="width:${w}%;background:${NATIONS[THEATRES[k].A[0]].color}"></i><span style="background:${NATIONS[THEATRES[k].B[0]].color}"></span><em>Edge: ${NATIONS[lead].name}</em></div>`; };
+    const html = keys.map(k => { const s = this.sim.th[k]; return `<div class="duel ${s.alert ? 'alert' : ''}"><div class="dh"><b>${THEATRES[k].short}</b><span>${s.phase >= 0 ? PHASES[s.phase].name : 'STANDBY'}</span><i class="lv" data-level="${s.phase >= 0 ? s.esc : 0}"></i></div>${side(k, 'A')}<div class="dvs">AI vs AI</div>${side(k, 'B')}${edge(k)}${keys.length === 1 ? `<div class="th-status ${THEATRES[k].status.startsWith('ACTIVE') ? 'live' : 'hypo'}">${esc(THEATRES[k].status)}</div>` : ''}</div>`; }).join('');
     if (force || this._thHtml !== html) { $('#thCardBody').innerHTML = html; this._thHtml = html; $$('#thCardBody [data-core]').forEach(b => b.onclick = () => { const [th, n] = b.dataset.core.split(':'); const c = this.sim.units.find(u => u.th === th && u.nat === n && u.type === 'core'); if (c) this.api.selectUnit(c); }); }
   }
   buildTimeline() {
@@ -240,23 +242,6 @@ export class UI {
     return `<div class="pc"><div><h6 class="pro">✔ Strengths</h6><ul>${u.T.pros.map(p => `<li>${p}</li>`).join('') || '<li>—</li>'}</ul></div><div><h6 class="con">✖ Risks</h6><ul>${u.T.cons.map(p => `<li>${p}</li>`).join('') || '<li>—</li>'}</ul></div></div>
       <h6>${u.N.ai} doctrine</h6><div class="kv"><span>Style</span><em>${u.N.doctrine}</em></div><div class="kv"><span>Autonomy</span><em>${u.N.autonomy}</em></div>
       <div class="note">Faster, more autonomous AIs (higher salvo, lower human delay) intercept and strike quicker but waste more interceptors and are easier to fool. Human-on-the-loop systems are slower but more controllable.</div>`;
-  }
-  debrief() {
-    const s = this.sim;
-    const rows = Object.entries(THEATRES).map(([k, T]) => {
-      const A = s.stats[k + '-A'], B = s.stats[k + '-B'];
-      const cell = (st, b) => `<td><b>${st.kills}</b> kills · ${st.lost} lost<br><small>${st.intHit}/${st.intAtt} intercepts (${pct(st.intHit, st.intAtt)}%) · ${st.fired} fired</small></td>`;
-      return `<tr><td><b>${T.name}</b><br><small>${T.status.split('—')[0]}</small></td><td><small>${T.A.map(n => NATIONS[n].name).join(' + ')}</small></td>${cell(A)}<td><small>${T.B.map(n => NATIONS[n].name).join(' + ')}</small></td>${cell(B)}</tr>`;
-    }).join('');
-    $('#debriefBody').innerHTML = `<table class="db"><thead><tr><th>Theatre</th><th colspan="2">Side A</th><th colspan="2">Side B</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="lessons"><h6>What this simulation shows</h6><ul>
-      <li><b>Layered air defence is a numbers game:</b> cheap drones and rockets drain expensive interceptors; lasers and guns change that maths.</li>
-      <li><b>Networks are targets:</b> jamming, cyber attacks and cut cables push forces onto satellites and mesh links — slower, but alive.</li>
-      <li><b>Speed vs control:</b> pre-delegated AIs react faster; human-on-the-loop AIs make fewer irreversible mistakes.</li>
-      <li><b>Objective weights matter:</b> how much an AI is told to value “protect population” or “avoid escalation” changes what it targets.</li>
-      <li><b>The nuclear threshold stays human:</b> in every theatre the AI could only recommend alert levels; leaders chose hotlines and pauses.</li></ul>
-      <div class="note">Hypothetical simulation using public, approximate information. Outcomes are randomised and are not predictions about any real conflict.</div></div>`;
-    $('#debrief').classList.add('show');
   }
 }
 
