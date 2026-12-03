@@ -38,27 +38,17 @@
     <p>Watch how national military AI networks would see, decide and fight across four of today’s flashpoints on a real 3D Earth: <b>Russia–Ukraine</b> and <b>Iran vs Israel &amp; the US</b> (active conflicts), plus hypothetical escalations between <b>India and Pakistan along the LoC</b> and in the <b>Taiwan Strait</b> involving China, Taiwan, the US and Japan. Real equipment — S-400, Patriot, Iron Dome, Arrow, THAAD, Akash, HQ-9, Rafale, J-10C, F-35, J-20, carriers, submarines, Shahed and Harop drones — sits at public, approximate locations. <b>Tap any icon</b> to see how it is wired into its nation’s AI, what data it sends, how its decisions are scored and which orders it receives. Nuclear forces go on alert, but in every theatre humans keep the final decision.</p>
     <div class="chips"><span>Russia – Ukraine</span><span>Iran vs Israel &amp; US</span><span>India – Pakistan (LoC)</span><span>Taiwan Strait · US · Japan</span><span>🛡 Layered air defence</span><span>🛰 Space &amp; cyber</span><span>☢ Nuclear threshold</span></div>
     <button id="btnSpectate" class="btn-spectate"><span>▶</span> SPECTATE</button>
-    <div class="fine">Hypothetical simulation for education. Equipment from public open-source reporting; locations are approximate (“notional” where not public). Outcomes are randomised — not predictions. Drag to rotate · pinch/scroll to zoom.</div>
+    <div class="fine">Hypothetical simulation for education. Equipment from public open-source reporting; locations are approximate (“notional” where not public). Outcomes are randomised — not predictions. Autoplay runs about 30 seconds — touch or drag the map to take control. Drag to pan · scroll/pinch to zoom · right-drag or two fingers to rotate/tilt.</div>
   </div>
 </div>
 
 <!-- ================= HUD ================= -->
 <div id="hud">
   <div id="topbar">
-    <div class="brand"><b>AI</b> AT WAR <span id="clock">T+00:00</span></div>
-    <nav id="thBar"></nav>
-    <div id="esc" data-level="1" title="Escalation level"><small>ESCALATION</small><div><i></i><i></i><i></i><i></i><i></i></div><span id="escLabel">STABLE</span></div>
-    <div class="ctrls">
-      <button id="btnPause" class="cb" title="Pause / play">❚❚</button>
-      <button class="cb" data-speed="30" title="Whole war in 30 seconds">30s</button>
-      <button class="cb active" data-speed="60" title="Whole war in 1 minute">1m</button>
-      <button class="cb" data-speed="90" title="Whole war in 1 minute 30 seconds">1m30</button>
-      <button id="btnAuto" class="cb active" title="Auto tour camera">🎥</button>
-      <button id="btnLayers" class="cb" title="Map layers">◫</button>
-      <button id="btnLegend" class="cb" title="Legend">?</button>
-      <button id="btnRestart" class="cb" title="Restart">↺</button>
-    </div>
+    <div class="brand"><b>AI</b> AT WAR <span id="clock">0:30 left</span></div>
+    <div id="esc" data-level="1" title="Global escalation level"><small>ESCALATION</small><div><i></i><i></i><i></i><i></i><i></i></div><span id="escLabel">TENSION</span></div>
   </div>
+
   <div id="thCard"><button id="thCardToggle" title="Collapse">▾</button><div id="thCardBody"></div></div>
 
   <div id="layers" class="pop">
@@ -82,6 +72,17 @@
   </div>
 
   <div id="timeline"><div id="tlMarks"></div><i id="tlFill"></i></div>
+  <div id="taskbar">
+    <nav id="thBar"></nav>
+    <div class="tb-tools">
+      <button id="btnAuto" class="cb active" title="Autoplay camera (stops when you touch the map)"><span>▶</span><em>Autoplay</em></button>
+      <button id="btnNorth" class="cb" title="Map north-up"><span class="ncomp">N</span><em>North up</em></button>
+      <button id="btnFeed" class="cb" title="Live AI feed"><span>☰</span><em>Feed</em></button>
+      <button id="btnLayers" class="cb" title="Map layers"><span>◫</span><em>Layers</em></button>
+      <button id="btnLegend" class="cb" title="Legend"><span>?</span><em>Legend</em></button>
+      <button id="btnRestart" class="cb" title="Replay"><span>↺</span><em>Replay</em></button>
+    </div>
+  </div>
   <div id="tourCap"></div>
 
   <aside id="inspector">
@@ -101,14 +102,7 @@
     <div id="insBody"></div>
   </aside>
 
-  <div id="debrief">
-    <div class="panel-glass wide">
-      <div class="kicker"><span class="dot"></span> AFTER-ACTION REVIEW</div>
-      <h2>Debrief: AI across four theatres</h2>
-      <div id="debriefBody"></div>
-      <div class="db-btns"><button class="btn-spectate small" onclick="document.getElementById('btnRestart').click()">↺ REPLAY</button><button class="btn-ghost" onclick="document.getElementById('debrief').classList.remove('show')">KEEP EXPLORING</button></div>
-    </div>
-  </div>
+</div>
 </div>
 
 <noscript><div style="position:fixed;inset:0;display:grid;place-items:center;color:#fff">This simulation needs JavaScript and WebGL.</div></noscript>

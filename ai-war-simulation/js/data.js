@@ -10,8 +10,8 @@ export const NATIONS = {
   USA: { name: 'United States', color: '#5c7cfa', flag: ['#b22234', '#ffffff', '#3c3b6e'], ai: 'CJADC2', aiFull: 'Combined Joint All-Domain Command & Control (real programme) with Maven-class AI targeting', doctrine: 'Joint all-domain, sensor-to-shooter networking', autonomy: 'Human-on-the-loop for lethal force (DoD Directive 3000.09)', weights: { 'Protect population': 0.30, 'Preserve own force': 0.30, 'Achieve objective': 0.25, 'Minimise escalation': 0.15 }, salvo: 1, pkBonus: 0.06, humanDelay: 0.9, nuclear: true },
   IRN: { name: 'Iran', color: '#22c55e', flag: ['#239f40', '#ffffff', '#da0000'], ai: 'Mosaic Defence C2', aiFull: 'Khatam al-Anbiya HQ + IRGC “mosaic defence” — decentralised regional commands', doctrine: 'Decentralised, missile & drone saturation, asymmetric naval', autonomy: 'Regional commanders pre-delegated; launch salvos on schedule', weights: { 'Protect population': 0.15, 'Preserve own force': 0.25, 'Achieve objective': 0.40, 'Minimise escalation': 0.20 }, salvo: 2, pkBonus: -0.05, humanDelay: 0.3, nuclear: false },
   YEM: { name: 'Houthis (Ansar Allah)', color: '#a78bfa', flag: ['#ce1126', '#ffffff', '#000000'], ai: 'Ansar Allah command', aiFull: 'Non-state military command, Iran-aligned', doctrine: 'Anti-ship & long-range harassment', autonomy: 'Small teams, pre-planned launches', weights: { 'Protect population': 0.10, 'Preserve own force': 0.30, 'Achieve objective': 0.45, 'Minimise escalation': 0.15 }, salvo: 1, pkBonus: -0.1, humanDelay: 0.3, nuclear: false },
-  IND: { name: 'India', color: '#ff9933', flag: ['#ff9933', '#ffffff', '#138808'], ai: 'IACCS + Akashteer', aiFull: 'Integrated Air Command & Control System + Akashteer automated air-defence control (both real)', doctrine: 'Integrated layered air defence, calibrated precision strike', autonomy: 'Air defence highly automated; strikes need political-military approval', weights: { 'Protect population': 0.35, 'Preserve own force': 0.25, 'Achieve objective': 0.25, 'Minimise escalation': 0.15 }, salvo: 1, pkBonus: 0.04, humanDelay: 0.8, nuclear: true },
-  PAK: { name: 'Pakistan', color: '#2ecc71', flag: ['#01411c', '#ffffff'], ai: 'Joint C4I network', aiFull: 'Tri-service C4I with Chinese-origin networked air defence & data-linked fighters', doctrine: 'Quid-pro-quo-plus response, networked BVR air combat', autonomy: 'Centralised; air defence semi-automated', weights: { 'Protect population': 0.30, 'Preserve own force': 0.30, 'Achieve objective': 0.25, 'Minimise escalation': 0.15 }, salvo: 1, pkBonus: 0.02, humanDelay: 0.7, nuclear: true },
+  IND: { name: 'India', color: '#ff9933', flag: ['#ff9933', '#ffffff', '#138808'], ai: 'IACCS + Akashteer', aiFull: 'Integrated Air Command & Control System + Akashteer automated air-defence control (both real)', doctrine: 'Integrated layered air defence, calibrated precision strike', autonomy: 'Air defence highly automated; strikes need political-military approval', weights: { 'Protect population': 0.35, 'Preserve own force': 0.25, 'Achieve objective': 0.25, 'Minimise escalation': 0.15 }, salvo: 2, pkBonus: 0.15, humanDelay: 0.5, nuclear: true, tempo: 0.55, armour: 0.45 },
+  PAK: { name: 'Pakistan', color: '#2ecc71', flag: ['#01411c', '#ffffff'], ai: 'Joint C4I network', aiFull: 'Tri-service C4I with Chinese-origin networked air defence & data-linked fighters', doctrine: 'Quid-pro-quo-plus response, networked BVR air combat', autonomy: 'Centralised; air defence semi-automated', weights: { 'Protect population': 0.30, 'Preserve own force': 0.30, 'Achieve objective': 0.25, 'Minimise escalation': 0.15 }, salvo: 1, pkBonus: -0.22, humanDelay: 0.9, nuclear: true, tempo: 1.6 },
   CHN: { name: 'China', color: '#ff3b30', flag: ['#de2910', '#ffde00'], ai: 'Intelligentized JOCC', aiFull: 'PLA Joint Operations Command Centre — “intelligentized warfare” doctrine', doctrine: 'Systems confrontation, A2/AD, mass precision fires', autonomy: 'Centralised command; AI-enabled kill webs', weights: { 'Protect population': 0.15, 'Preserve own force': 0.25, 'Achieve objective': 0.45, 'Minimise escalation': 0.15 }, salvo: 2, pkBonus: 0.03, humanDelay: 0.5, nuclear: true },
   TWN: { name: 'Taiwan', color: '#38bdf8', flag: ['#000095', '#fe0000'], ai: 'Resilient C2', aiFull: 'Hengshan Joint Ops Centre + dispersed, satellite-backed C2', doctrine: 'Porcupine / asymmetric denial, survivable dispersed forces', autonomy: 'Pre-delegated defensive engagement', weights: { 'Protect population': 0.40, 'Preserve own force': 0.30, 'Achieve objective': 0.15, 'Minimise escalation': 0.15 }, salvo: 1, pkBonus: 0.02, humanDelay: 0.6, nuclear: false },
   JPN: { name: 'Japan', color: '#e2e8f0', flag: ['#ffffff', '#bc002d'], ai: 'JADGE', aiFull: 'Japan Aerospace Defense Ground Environment (real) — automated air & missile defence network', doctrine: 'Defensive, BMD-first; counter-strike capability since the 2022 strategy', autonomy: 'Human approval; strict self-defence rules', weights: { 'Protect population': 0.40, 'Preserve own force': 0.25, 'Achieve objective': 0.15, 'Minimise escalation': 0.20 }, salvo: 1, pkBonus: 0.05, humanDelay: 1.0, nuclear: false },
@@ -26,7 +26,7 @@ export const THEATRES = {
     scenario: 'Renewed hostilities: Iranian ballistic & drone salvos on Israel and US Gulf bases, Israeli/US strikes, Houthi anti-ship attacks in the Red Sea, mines and fast boats in Hormuz.' },
   SA: { name: 'India – Pakistan', short: 'LoC', A: ['IND'], B: ['PAK'], center: [29, 72], dist: 135, offset: 20,
     status: 'HYPOTHETICAL — LoC tense; last major clash May 2025 (Operation Sindoor). No open war now.',
-    scenario: 'What-if escalation after a crisis: LoC artillery duels, precision strikes on air bases, drone and missile salvos, air combat and naval posturing — reaching the nuclear threshold, then a DGMO-hotline ceasefire.' },
+    scenario: 'What-if escalation modelled on India’s larger, integrated force: S-400/Akash/Akashteer layered defence, BrahMos & SCALP precision strikes on air bases, Navy carrier groups blockading Karachi, LoC artillery — ending at the nuclear threshold with a DGMO-hotline ceasefire.' },
   PAC: { name: 'Taiwan Strait & W. Pacific', short: 'TAIWAN', A: ['TWN', 'USA', 'JPN'], B: ['CHN'], center: [25, 124], dist: 170, offset: 30,
     status: 'HYPOTHETICAL — no war. Large PLA drills around Taiwan; US–Japan alliance posture.',
     scenario: 'What-if blockade-and-strike: PLA Rocket Force salvos on Taiwan, carrier-killer missiles vs a US carrier group, Japanese Aegis intercepts, submarine warfare and anti-ship defence in the Strait.' },
@@ -44,7 +44,7 @@ export const TYPES = {
   dome: { label: 'Short-Range Air Defence', cat: 'ad', icon: 'shield1', hp: 80, range: 0.65, ammo: 30, interceptor: 'int_short', pk: { rocket: .9, drone: .85, shell: .8, cruise: .7, atgm: .7, antiship: .6, ballistic: .3, hypersonic: .05, aircraft: .5 }, desc: 'Point defence against rockets, drones and cruise missiles (Iron Dome / Pantsir / Gepard class). Computes impact points and ignores threats that will miss.', sensors: ['Fire-control radar'], weapons: ['Short-range interceptors / guns'], comms: 'Data link', pros: ['Cheap per shot', 'Ignores harmless threats'], cons: ['Short range', 'Saturation'] },
   laser: { label: 'High-Energy Laser', cat: 'ad', icon: 'laser', hp: 70, range: 0.15, ammo: 999, interceptor: 'int_short', pk: { drone: .9, rocket: .85, shell: .75, atgm: .7 }, desc: 'Directed-energy weapon (Iron Beam class) — burns down drones and rockets for a few dollars per shot.', sensors: ['EO tracker'], weapons: ['100 kW-class laser'], comms: 'Data link', pros: ['Near-zero cost per shot'], cons: ['Very short range, weather-sensitive'] },
   mrsam: { label: 'Medium-Range SAM', cat: 'ad', icon: 'shield2', hp: 90, range: 1.1, ammo: 16, interceptor: 'int_long', pk: { cruise: .85, ballistic: .7, drone: .8, aircraft: .8, antiship: .75, rocket: .6, hypersonic: .35 }, desc: 'Area air & missile defence (Patriot / David’s Sling / Akash / IRIS-T / NASAMS / Tien Kung class).', sensors: ['Phased-array radar'], weapons: ['Hit-to-kill / blast interceptors'], comms: 'Data link', pros: ['Handles cruise & short-range ballistic'], cons: ['Interceptors are expensive & scarce'] },
-  lrsam: { label: 'Long-Range SAM', cat: 'ad', icon: 'shield3', hp: 110, range: 2.4, ammo: 20, interceptor: 'int_long', pk: { aircraft: .85, cruise: .75, ballistic: .6, drone: .55, antiship: .7, hypersonic: .3 }, desc: 'Layered long-range air defence (S-400 / HQ-9 / S-300 / Bavar-373 class) creating a large no-fly bubble.', sensors: ['Surveillance + engagement radars'], weapons: ['Long/medium/short interceptors'], comms: 'Data link + fibre', pros: ['Huge bubble denies air power'], cons: ['Priority strike target', 'Weak vs hypersonic'] },
+  lrsam: { label: 'Long-Range SAM', cat: 'ad', icon: 'shield3', hp: 110, range: 3.2, ammo: 20, interceptor: 'int_long', pk: { aircraft: .85, cruise: .75, ballistic: .6, drone: .55, antiship: .7, hypersonic: .3 }, desc: 'Layered long-range air defence (S-400 / HQ-9 / S-300 / Bavar-373 class) creating a large no-fly bubble.', sensors: ['Surveillance + engagement radars'], weapons: ['Long/medium/short interceptors'], comms: 'Data link + fibre', pros: ['Huge bubble denies air power'], cons: ['Priority strike target', 'Weak vs hypersonic'] },
   bmd: { label: 'Ballistic Missile Defence', cat: 'ad', icon: 'shield4', hp: 100, range: 3.5, ammo: 10, interceptor: 'int_bmd', pk: { ballistic: .85, hypersonic: .45 }, desc: 'Upper-tier missile defence (Arrow 3 / THAAD / S-500 / PAD-AAD / HQ-19 class), often exo-atmospheric.', sensors: ['X/S-band radar, satellite cueing'], weapons: ['Kill vehicles'], comms: 'Fibre + SATCOM', pros: ['Stops ballistic missiles high up'], cons: ['Very expensive, limited stock'] },
   airbase: { label: 'Air Base', cat: 'land', icon: 'airbase', hp: 150, desc: 'Runways, shelters and fuel. AI schedules sorties, maintenance and dispersal.', sensors: ['Airfield radar'], weapons: ['—'], comms: 'Fibre', pros: ['Projects air power'], cons: ['Fixed, known location'] },
   fighter: { label: 'Combat Aircraft', cat: 'air', icon: 'jet', hp: 40, range: 1.3, ammo: 6, pk: { aircraft: .55, drone: .75 }, desc: 'Multirole fighter with a sensor-fusion “AI co-pilot” managing radar, warnings and weapons cues.', sensors: ['AESA radar', 'IRST', 'RWR'], weapons: ['Air-to-air & strike missiles'], comms: 'Fighter data link', pros: ['AI eases pilot workload'], cons: ['Data-link jamming'] },
@@ -138,7 +138,8 @@ export const PLACES = [
 // [theatre, nation, type, lat, lon, name]
 export const OOB = [
   // ===================== RUSSIA – UKRAINE =====================
-  ['EUR', 'UKR', 'core', 50.45, 30.52, 'General Staff C2 · Kyiv'],
+  ['EUR', 'UKR', 'node', 50.45, 30.52, 'General Staff C2 · Kyiv'],
+  ['EUR', 'UKR', 'core', 49.0, 31.4, 'National AI model · centre of Ukraine'],
   ['EUR', 'UKR', 'node', 49.84, 24.03, 'Western Command · Lviv'],
   ['EUR', 'UKR', 'node', 48.46, 35.04, 'Eastern Command · Dnipro'],
   ['EUR', 'UKR', 'node', 46.48, 30.72, 'Southern Command · Odesa'],
@@ -179,7 +180,8 @@ export const OOB = [
   ['EUR', 'UKR', 'usv', 45.40, 32.40, 'Sea Baby sea-drone group'],
   ['EUR', 'UKR', 'city', 50.45, 30.52, 'Kyiv'], ['EUR', 'UKR', 'city', 49.99, 36.23, 'Kharkiv'], ['EUR', 'UKR', 'city', 46.48, 30.72, 'Odesa'], ['EUR', 'UKR', 'city', 48.46, 35.04, 'Dnipro'], ['EUR', 'UKR', 'city', 49.84, 24.03, 'Lviv'],
 
-  ['EUR', 'RUS', 'core', 55.73, 37.59, 'National Defence Management Centre · Moscow'],
+  ['EUR', 'RUS', 'node', 55.73, 37.59, 'National Defence Management Centre · Moscow'],
+  ['EUR', 'RUS', 'core', 61.5, 90.0, 'National AI model · centre of Russia'],
   ['EUR', 'RUS', 'ncb', 55.85, 37.85, 'Nuclear command (Kazbek) · Moscow (notional)'],
   ['EUR', 'RUS', 'node', 47.23, 39.72, 'Southern Military District HQ · Rostov-on-Don'],
   ['EUR', 'RUS', 'node', 50.60, 36.60, 'Forward command · Belgorod'],
@@ -227,7 +229,8 @@ export const OOB = [
   ['EUR', 'RUS', 'city', 55.75, 37.62, 'Moscow'], ['EUR', 'RUS', 'city', 47.23, 39.72, 'Rostov-on-Don'], ['EUR', 'RUS', 'city', 50.60, 36.60, 'Belgorod'],
 
   // ===================== IRAN vs ISRAEL & US =====================
-  ['ME', 'ISR', 'core', 32.07, 34.79, 'IDF C4I · HaKirya, Tel Aviv'],
+  ['ME', 'ISR', 'node', 32.07, 34.79, 'IDF C4I · HaKirya, Tel Aviv'],
+  ['ME', 'ISR', 'core', 31.0, 34.85, 'National AI model · centre of Israel'],
   ['ME', 'ISR', 'node', 32.80, 35.02, 'Northern Command · Haifa'],
   ['ME', 'ISR', 'node', 31.25, 34.79, 'Southern Command · Beersheba'],
   ['ME', 'ISR', 'cyber', 32.14, 34.81, 'Unit 8200'],
@@ -250,7 +253,8 @@ export const OOB = [
   ['ME', 'ISR', 'male_drone', 31.0, 34.7, 'Heron TP'],
   ['ME', 'ISR', 'city', 32.08, 34.78, 'Tel Aviv'], ['ME', 'ISR', 'city', 31.77, 35.21, 'Jerusalem'], ['ME', 'ISR', 'city', 32.79, 34.99, 'Haifa'],
 
-  ['ME', 'USA', 'core', 27.85, -82.52, 'CENTCOM HQ · MacDill AFB, Tampa'],
+  ['ME', 'USA', 'node', 27.85, -82.52, 'CENTCOM HQ · MacDill AFB, Tampa'],
+  ['ME', 'USA', 'core', 39.5, -98.6, 'National AI model · centre of the United States'],
   ['ME', 'USA', 'node', 25.12, 51.31, 'CAOC · Al Udeid AB, Qatar'],
   ['ME', 'USA', 'node', 26.21, 50.60, 'NAVCENT / 5th Fleet · Bahrain'],
   ['ME', 'USA', 'airbase', 25.12, 51.31, 'Al Udeid AB'],
@@ -272,7 +276,8 @@ export const OOB = [
   ['ME', 'USA', 'male_drone', 25.12, 51.31, 'MQ-9A Reaper'],
   ['ME', 'USA', 'ssn', 18.5, 63.5, 'Ohio-class SSGN (154 Tomahawks)'],
 
-  ['ME', 'IRN', 'core', 35.69, 51.39, 'Khatam al-Anbiya Central HQ · Tehran'],
+  ['ME', 'IRN', 'node', 35.69, 51.39, 'Khatam al-Anbiya Central HQ · Tehran'],
+  ['ME', 'IRN', 'core', 32.4, 53.7, 'National AI model · centre of Iran'],
   ['ME', 'IRN', 'node', 38.08, 46.29, 'IRGC Aerospace · Tabriz region'],
   ['ME', 'IRN', 'node', 34.31, 47.07, 'IRGC Aerospace · Kermanshah region'],
   ['ME', 'IRN', 'node', 27.18, 56.27, 'IRGC Navy HQ · Bandar Abbas'],
@@ -296,13 +301,15 @@ export const OOB = [
   ['ME', 'IRN', 'fighter', 35.21, 48.65, 'MiG-29 / F-4E'],
   ['ME', 'IRN', 'city', 35.69, 51.39, 'Tehran'], ['ME', 'IRN', 'city', 32.65, 51.67, 'Isfahan'],
 
-  ['ME', 'YEM', 'core', 15.37, 44.19, 'Ansar Allah military command · Sanaa'],
+  ['ME', 'YEM', 'node', 15.37, 44.19, 'Ansar Allah military command · Sanaa'],
+  ['ME', 'YEM', 'core', 15.6, 47.6, 'National AI model · centre of Yemen (Houthi-held)'],
   ['ME', 'YEM', 'cruise', 14.80, 43.00, 'Anti-ship missile teams · Hodeidah'],
   ['ME', 'YEM', 'cruise', 16.94, 43.76, 'Ballistic launch area · Saada'],
   ['ME', 'YEM', 'owa', 15.25, 44.30, 'Drone launch area · Sanaa'],
 
   // ===================== INDIA – PAKISTAN =====================
-  ['SA', 'IND', 'core', 28.61, 77.21, 'IACCS / HQ Integrated Defence Staff · New Delhi'],
+  ['SA', 'IND', 'node', 28.61, 77.21, 'IACCS / HQ Integrated Defence Staff · New Delhi'],
+  ['SA', 'IND', 'core', 22.8, 79.0, 'National AI model · centre of India'],
   ['SA', 'IND', 'ncb', 28.55, 77.05, 'Nuclear Command Authority (notional)'],
   ['SA', 'IND', 'node', 32.93, 75.14, 'Northern Command · Udhampur'],
   ['SA', 'IND', 'node', 23.22, 72.65, 'South Western Air Command · Gandhinagar'],
@@ -341,7 +348,8 @@ export const OOB = [
   ['SA', 'IND', 'icbm', 21.00, 79.00, 'Agni-V · Strategic Forces Command (notional)'],
   ['SA', 'IND', 'city', 28.61, 77.21, 'New Delhi'], ['SA', 'IND', 'city', 31.63, 74.87, 'Amritsar'], ['SA', 'IND', 'city', 34.08, 74.80, 'Srinagar'], ['SA', 'IND', 'city', 19.08, 72.88, 'Mumbai'],
 
-  ['SA', 'PAK', 'core', 33.60, 73.05, 'Joint Staff HQ / C4I · Rawalpindi'],
+  ['SA', 'PAK', 'node', 33.60, 73.05, 'Joint Staff HQ / C4I · Rawalpindi'],
+  ['SA', 'PAK', 'core', 30.2, 69.4, 'National AI model · centre of Pakistan'],
   ['SA', 'PAK', 'ncb', 33.58, 73.12, 'National Command Authority (notional)'],
   ['SA', 'PAK', 'node', 31.52, 74.35, 'IV Corps · Lahore'],
   ['SA', 'PAK', 'node', 32.05, 72.67, 'Central Air Command · Sargodha'],
@@ -377,7 +385,8 @@ export const OOB = [
   ['SA', 'PAK', 'city', 33.69, 73.05, 'Islamabad'], ['SA', 'PAK', 'city', 31.52, 74.36, 'Lahore'], ['SA', 'PAK', 'city', 24.86, 67.01, 'Karachi'],
 
   // ===================== TAIWAN STRAIT & W. PACIFIC =====================
-  ['PAC', 'CHN', 'core', 39.95, 116.25, 'PLA Joint Operations Command Centre · Beijing'],
+  ['PAC', 'CHN', 'node', 39.95, 116.25, 'PLA Joint Operations Command Centre · Beijing'],
+  ['PAC', 'CHN', 'core', 35.0, 103.0, 'National AI model · centre of China'],
   ['PAC', 'CHN', 'ncb', 39.92, 116.39, 'Central Military Commission (notional)'],
   ['PAC', 'CHN', 'node', 32.06, 118.79, 'Eastern Theater Command · Nanjing'],
   ['PAC', 'CHN', 'node', 26.07, 119.30, 'Forward command · Fuzhou'],
@@ -414,7 +423,8 @@ export const OOB = [
   ['PAC', 'CHN', 'icbm', 42.30, 92.50, 'Hami silo field (DF-41)'],
   ['PAC', 'CHN', 'city', 31.23, 121.47, 'Shanghai'], ['PAC', 'CHN', 'city', 24.48, 118.09, 'Xiamen'], ['PAC', 'CHN', 'city', 39.90, 116.40, 'Beijing'],
 
-  ['PAC', 'TWN', 'core', 25.08, 121.56, 'Hengshan Joint Ops Centre · Taipei'],
+  ['PAC', 'TWN', 'node', 25.08, 121.56, 'Hengshan Joint Ops Centre · Taipei'],
+  ['PAC', 'TWN', 'core', 23.7, 120.96, 'National AI model · centre of Taiwan'],
   ['PAC', 'TWN', 'node', 24.15, 120.68, 'Regional command · Taichung'],
   ['PAC', 'TWN', 'node', 23.98, 121.60, 'Chiashan underground base · Hualien'],
   ['PAC', 'TWN', 'cyber', 25.04, 121.53, 'Information, Communications & EW Command'],
@@ -441,7 +451,8 @@ export const OOB = [
   ['PAC', 'TWN', 'infantry', 24.44, 118.33, 'Kinmen Defence Command'],
   ['PAC', 'TWN', 'city', 25.03, 121.56, 'Taipei'], ['PAC', 'TWN', 'city', 22.63, 120.30, 'Kaohsiung'], ['PAC', 'TWN', 'city', 24.15, 120.67, 'Taichung'],
 
-  ['PAC', 'USA', 'core', 21.39, -157.90, 'INDOPACOM HQ · Camp H.M. Smith, Hawaii'],
+  ['PAC', 'USA', 'node', 21.39, -157.90, 'INDOPACOM HQ · Camp H.M. Smith, Hawaii'],
+  ['PAC', 'USA', 'core', 37.0, -94.0, 'National AI model · centre of the United States'],
   ['PAC', 'USA', 'ncb', 38.87, -77.06, 'National Military Command Center · Pentagon'],
   ['PAC', 'USA', 'node', 35.75, 139.35, 'US Forces Japan · Yokota'],
   ['PAC', 'USA', 'node', 13.58, 144.93, 'Joint Region Marianas · Guam'],
@@ -463,7 +474,8 @@ export const OOB = [
   ['PAC', 'USA', 'ssbn', 40.0, -150.0, 'Ohio-class SSBN · North Pacific'],
   ['PAC', 'USA', 'icbm', 48.42, -101.36, 'Minuteman III wing · Minot AFB'],
 
-  ['PAC', 'JPN', 'core', 35.67, 139.48, 'JASDF Air Defense Command (JADGE) · Fuchu'],
+  ['PAC', 'JPN', 'node', 35.67, 139.48, 'JASDF Air Defense Command (JADGE) · Fuchu'],
+  ['PAC', 'JPN', 'core', 36.2, 138.2, 'National AI model · centre of Japan'],
   ['PAC', 'JPN', 'node', 26.21, 127.65, 'Southwestern Air Defense Force · Naha'],
   ['PAC', 'JPN', 'ewr', 24.47, 122.98, 'Coastal surveillance radar · Yonaguni'],
   ['PAC', 'JPN', 'ewr', 31.70, 129.70, 'J/FPS-5 radar · Shimokoshiki'],
@@ -490,6 +502,10 @@ export const SATS = [
   ['ME', 'IRN', 'sat_isr', 'Noor-3 (IRGC) satellite', 58, 5.2, 80],
   ['SA', 'IND', 'sat_isr', 'RISAT-2B / EMISAT', 37, 0.0, 70],
   ['SA', 'IND', 'sat_com', 'GSAT-7A (IAF)', 5, 2.4, 160],
+  ['SA', 'IND', 'sat_isr', 'Cartosat-3', 97, 1.2, 75],
+  ['SA', 'IND', 'sat_isr', 'EMISAT (ELINT)', 98, 2.6, 80],
+  ['SA', 'IND', 'sat_com', 'GSAT-7 ‘Rukmini’ (Navy)', 3, 1.0, 160],
+  ['SA', 'IND', 'sat_com', 'NavIC navigation constellation', 30, 3.3, 170],
   ['SA', 'PAK', 'sat_isr', 'PRSS-1 satellite', 98, 3.6, 80],
   ['PAC', 'CHN', 'sat_isr', 'Yaogan ISR satellite', 35, 1.7, 70],
   ['PAC', 'CHN', 'sat_com', 'Tianlian relay satellite', 8, 4.5, 160],
@@ -517,6 +533,9 @@ export const FLEETS = [
   F('SA', 'IND', 'Western Fleet · INS Vikrant carrier battle group', 19.8, 67.0, [['carrier', 'INS Vikrant (MiG-29K)'], ['destroyer', 'INS Mormugao (Visakhapatnam-class)', 0.9, 0.4], ['destroyer', 'INS Kochi (Kolkata-class, BrahMos)', -0.9, 0.4], ['frigate', 'INS Tushil (Talwar-class)', 0, 1.0], ['frigate', 'Nilgiri-class frigate (P-17A)', 0, -1.0], ['ssn', 'Kalvari-class submarine', 0.7, 1.6], ['aux', 'Fleet support ship', -0.7, -1.0]]),
   F('SA', 'IND', 'INS Vikramaditya carrier battle group', 15.3, 71.0, [['carrier', 'INS Vikramaditya (MiG-29K)'], ['destroyer', 'Kolkata-class destroyer', 0.7, 0.4], ['frigate', 'Shivalik-class frigate', -0.7, 0.4], ['ssn', 'Scorpène-class submarine', 0, -1.0]]),
   F('SA', 'IND', 'Missile vessels · off Gujarat', 21.6, 68.4, [['fac', 'Veer-class missile corvettes']]),
+  F('SA', 'IND', 'Western Fleet · surface action group', 20.6, 68.8, [['destroyer', 'INS Imphal (Visakhapatnam-class)'], ['destroyer', 'INS Surat (Visakhapatnam-class)', 0.5, -0.4], ['destroyer', 'INS Chennai (Kolkata-class)', -0.5, -0.4], ['frigate', 'INS Tamal (Talwar-class)', 0, 0.5], ['frigate', 'INS Udaygiri (Nilgiri-class)', 0.5, 0.5], ['ssn', 'INS Vagsheer (Kalvari-class)', 0, -1.0]]),
+  F('SA', 'IND', 'Eastern Fleet · Bay of Bengal', 16.5, 85.5, [['destroyer', 'INS Delhi (Delhi-class)'], ['destroyer', 'INS Mysore (Delhi-class)', 0.6, -0.4], ['frigate', 'INS Himgiri (Nilgiri-class)', -0.6, -0.4], ['frigate', 'INS Kamorta (ASW corvette)', 0, 0.6], ['amphib', 'INS Jalashwa (LPD)', 0.6, 0.6], ['ssn', 'INS Sindhughosh (Kilo-class)', 0, -1.0], ['aux', 'INS Shakti (fleet tanker)', -0.6, 0.6]]),
+  F('SA', 'IND', 'Andaman & Nicobar Command patrol', 10.5, 93.5, [['frigate', 'Kora-class corvette'], ['fac', 'Car Nicobar-class fast attack craft', 0.4, -0.3]]),
   F('SA', 'PAK', 'Pakistan Fleet · off Karachi', 24.1, 66.2, [['frigate', 'PNS Tughril (Type 054A/P)'], ['frigate', 'PNS Taimur (Type 054A/P)', 0.45, -0.35], ['frigate', 'Babur-class corvette', -0.45, -0.35], ['fac', 'Azmat-class missile boats', 0.45, 0.15], ['ssn', 'Agosta 90B submarine', 0, -0.9], ['ssn', 'Hangor-class AIP submarine', -0.8, -0.9], ['aux', 'PNS Moawin replenishment ship', 0.6, -0.9]]),
   F('PAC', 'CHN', 'Fujian carrier group', 21.8, 125.5, [['carrier', 'Fujian (Type 003)'], ['destroyer', 'Type 055 Renhai destroyer', 1.0, 0.5], ['destroyer', 'Type 055 Renhai destroyer', -1.0, 0.5], ['destroyer', 'Type 052D Luyang III destroyer', 1.0, -0.7], ['frigate', 'Type 054A Jiangkai II frigate', -1.0, -0.7], ['ssn', 'Type 093B submarine', 0, 1.8], ['aux', 'Type 901 fast combat support ship', 0, -1.2]]),
   F('PAC', 'CHN', 'Shandong carrier group', 20.0, 123.0, [['carrier', 'Shandong (Type 002)'], ['destroyer', 'Type 055 Renhai destroyer', 0.9, 0.4], ['destroyer', 'Type 052D destroyer', -0.9, 0.4], ['frigate', 'Type 054A frigate', 0, -1.0], ['aux', 'Type 903 supply ship', 0.6, -1.0]]),
@@ -548,4 +567,20 @@ export const OOB_EXTRA = [
   ['PAC', 'USA', 'fighter', 26.35, 127.77, 'F-22A Raptor'], ['PAC', 'USA', 'tanker', 26.35, 127.77, 'KC-135 Stratotanker'], ['PAC', 'USA', 'mpa', 26.35, 127.77, 'P-8A Poseidon'], ['PAC', 'USA', 'male_drone', 13.58, 144.93, 'MQ-4C Triton'], ['PAC', 'USA', 'awacs', 22.5, 129.0, 'E-2D Hawkeye (carrier)'],
   ['PAC', 'JPN', 'awacs', 34.75, 137.7, 'E-767 AWACS'], ['PAC', 'JPN', 'mpa', 26.2, 127.65, 'Kawasaki P-1'], ['PAC', 'JPN', 'fighter', 33.68, 131.04, 'Mitsubishi F-2'], ['PAC', 'JPN', 'tanker', 35.5, 133.2, 'KC-46A (JASDF)'], ['PAC', 'JPN', 'cruise', 28.3, 129.5, 'Type 12 SSM battery · Amami'],
   ['PAC', 'TWN', 'helo', 24.9, 121.2, 'AH-64E Apache'], ['PAC', 'TWN', 'mpa', 22.7, 120.46, 'P-3C Orion'], ['PAC', 'TWN', 'fighter', 24.26, 120.62, 'F-CK-1 Ching-kuo'], ['PAC', 'TWN', 'dome', 25.0, 121.5, 'Stinger / Avenger · Taipei'], ['PAC', 'TWN', 'mlrs', 23.6, 119.6, 'Thunderbolt-2000 · Penghu'],
+];
+
+// ---------- Expanded Indian order of battle (public sources, approximate / notional) ----------
+export const OOB_INDIA = [
+  ['SA', 'IND', 'node', 30.72, 76.88, 'Western Command · Chandimandir'], ['SA', 'IND', 'node', 26.91, 75.79, 'South Western Command · Jaipur'], ['SA', 'IND', 'node', 34.08, 74.80, '15 Corps · Srinagar'], ['SA', 'IND', 'node', 32.79, 74.90, '16 Corps · Nagrota'], ['SA', 'IND', 'node', 34.16, 77.58, '14 Corps · Leh'], ['SA', 'IND', 'node', 18.92, 72.83, 'Western Naval Command · Mumbai'], ['SA', 'IND', 'node', 17.69, 83.29, 'Eastern Naval Command · Visakhapatnam'], ['SA', 'IND', 'node', 11.62, 92.73, 'Andaman & Nicobar Command · Port Blair'], ['SA', 'IND', 'node', 12.97, 77.59, 'ISRO ISTRAC satellite ground station · Bengaluru'],
+  ['SA', 'IND', 'airbase', 26.68, 89.37, 'Hasimara AFS (Rafale)'], ['SA', 'IND', 'airbase', 26.25, 73.05, 'Jodhpur AFS (Su-30MKI)'], ['SA', 'IND', 'airbase', 29.56, 75.01, 'Sirsa AFS'], ['SA', 'IND', 'airbase', 31.43, 75.76, 'Adampur AFS (MiG-29UPG)'], ['SA', 'IND', 'airbase', 22.47, 70.01, 'Jamnagar AFS (Jaguar)'], ['SA', 'IND', 'airbase', 28.07, 73.20, 'Nal-Bikaner AFS (Tejas)'], ['SA', 'IND', 'airbase', 26.29, 78.23, 'Gwalior AFS (Mirage 2000)'], ['SA', 'IND', 'airbase', 27.16, 77.96, 'Agra AFS (AWACS & tankers)'], ['SA', 'IND', 'airbase', 28.70, 77.36, 'Hindon AFS (C-17 / C-130J)'], ['SA', 'IND', 'airbase', 10.72, 79.10, 'Thanjavur AFS (Su-30MKI BrahMos-A)'],
+  ['SA', 'IND', 'fighter', 26.68, 89.37, 'Rafale (101 Sqn Falcons)'], ['SA', 'IND', 'fighter', 30.37, 76.82, 'Rafale (17 Sqn Golden Arrows)'], ['SA', 'IND', 'fighter', 26.25, 73.05, 'Su-30MKI (Jodhpur)'], ['SA', 'IND', 'fighter', 29.56, 75.01, 'Su-30MKI (Sirsa)'], ['SA', 'IND', 'fighter', 30.75, 75.63, 'Su-30MKI (Halwara)'], ['SA', 'IND', 'fighter', 31.43, 75.76, 'MiG-29UPG (Adampur)'], ['SA', 'IND', 'fighter', 22.47, 70.01, 'SEPECAT Jaguar DARIN III'], ['SA', 'IND', 'fighter', 28.07, 73.20, 'Tejas Mk1A (Nal)'], ['SA', 'IND', 'fighter', 26.29, 78.23, 'Mirage 2000I (Gwalior)'], ['SA', 'IND', 'fighter', 15.3, 71.0, 'MiG-29K (INS Vikramaditya)'],
+  ['SA', 'IND', 'bomber', 26.25, 73.05, 'Su-30MKI (BrahMos-A) strike'], ['SA', 'IND', 'bomber', 10.72, 79.10, 'Su-30MKI (BrahMos-A, 222 Sqn)'], ['SA', 'IND', 'bomber', 30.37, 76.82, 'Rafale (SCALP-EG) strike'],
+  ['SA', 'IND', 'awacs', 30.27, 74.76, 'Netra Mk1 AEW&C #2'], ['SA', 'IND', 'tanker', 27.16, 77.96, 'Il-78MKI tanker #2'], ['SA', 'IND', 'helo', 30.67, 76.79, 'CH-47F Chinook (Chandigarh)'], ['SA', 'IND', 'helo', 34.0, 74.8, 'ALH Rudra (Army Aviation)'], ['SA', 'IND', 'helo', 32.3, 75.6, 'AH-64E Apache (IAF, Pathankot)'],
+  ['SA', 'IND', 'male_drone', 33.99, 74.77, 'Heron Mk II (Srinagar)'], ['SA', 'IND', 'male_drone', 13.07, 79.69, 'MQ-9B SeaGuardian (Navy, leased)'], ['SA', 'IND', 'mpa', 13.07, 79.69, 'P-8I Poseidon (INS Rajali)'], ['SA', 'IND', 'owa', 30.9, 74.9, 'Harop / SkyStriker loitering munitions (notional)'],
+  ['SA', 'IND', 'lrsam', 23.4, 69.9, 'S-400 ‘Sudarshan Chakra’ · Gujarat sector (notional)'], ['SA', 'IND', 'lrsam', 26.8, 88.4, 'S-400 ‘Sudarshan Chakra’ · Siliguri sector (notional)'], ['SA', 'IND', 'mrsam', 26.3, 73.1, 'SPYDER · Jodhpur'], ['SA', 'IND', 'mrsam', 30.4, 76.8, 'MRSAM (IAF) · Ambala'], ['SA', 'IND', 'mrsam', 28.6, 77.3, 'Akash-NG · Delhi'], ['SA', 'IND', 'mrsam', 22.5, 70.1, 'MRSAM · Jamnagar'], ['SA', 'IND', 'dome', 31.45, 75.8, 'Igla-S / L-70 · Adampur'], ['SA', 'IND', 'dome', 28.65, 77.1, 'D4 anti-drone + Zu-23 · Delhi'], ['SA', 'IND', 'dome', 30.4, 76.85, 'Akashteer-cued guns · Ambala'], ['SA', 'IND', 'bmd', 19.1, 72.9, 'PAD/AAD BMD · Mumbai (notional)'],
+  ['SA', 'IND', 'mrsam', 12.95, 77.6, 'Akash · Bengaluru'], ['SA', 'IND', 'mrsam', 17.7, 83.25, 'MRSAM · Visakhapatnam'], ['SA', 'IND', 'mrsam', 21.1, 79.05, 'Akash · Nagpur (AI centre)'], ['SA', 'IND', 'dome', 18.95, 72.85, 'Akashteer-cued guns · Mumbai'],
+  ['SA', 'IND', 'tank', 29.32, 73.90, 'T-90 Bhishma regiments · Suratgarh'], ['SA', 'IND', 'tank', 27.49, 77.67, 'I Strike Corps armour · Mathura'], ['SA', 'IND', 'tank', 30.38, 76.78, 'II Strike Corps armour · Ambala'], ['SA', 'IND', 'tank', 26.92, 70.90, 'Arjun Mk1A · Jaisalmer'],
+  ['SA', 'IND', 'mlrs', 29.0, 73.5, 'Pinaka Mk-II regiment'], ['SA', 'IND', 'sph', 34.55, 76.13, 'M777 ultra-light howitzers · Kargil'], ['SA', 'IND', 'sph', 26.3, 71.5, 'K9 Vajra-T · Rajasthan'], ['SA', 'IND', 'sph', 33.0, 74.6, 'Dhanush 155 mm · Jammu'],
+  ['SA', 'IND', 'infantry', 34.4, 74.0, 'Para (SF) & infantry · Kupwara–Uri'], ['SA', 'IND', 'infantry', 33.75, 74.1, 'Infantry · Poonch'], ['SA', 'IND', 'infantry', 32.9, 74.6, 'Mechanised infantry · Akhnoor'],
+  ['SA', 'IND', 'cruise', 26.95, 72.0, 'Pralay regiment (notional)'], ['SA', 'IND', 'cruise', 11.6, 92.7, 'BrahMos battery · Andaman (notional)'], ['SA', 'IND', 'ew', 34.0, 74.6, 'EW & drone-jammer units · Kashmir'], ['SA', 'IND', 'logistics', 30.9, 75.85, 'Logistics hub · Ludhiana'], ['SA', 'IND', 'icbm', 22.0, 82.0, 'Agni-IV / Agni-V · Strategic Forces Command (notional)'],
 ];

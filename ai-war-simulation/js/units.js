@@ -423,7 +423,26 @@ function variantKey(type, name) {
   const tags = [/F-35|J-20|J-35|F-22/, /Rafale|J-10|Mirage|Tejas/, /F-16|JF-17|F-CK|F-2|MiG-29K/, /B-2/, /Tu-95/, /Tu-160|B-1/, /H-6/, /Su-24|Su-34|F-15I/, /Erieye|Netra/, /KJ-500|E-2/, /Il-78|KC-135|Y-20/, /P-1|P-3/, /Triton|WZ-7/, /055|Ticonderoga|cruiser/, /corvette|Buyan|Karakurt|Tuo|Sa’ar|056/, /Izumo|Kaga|America|Wasp|075|LHA/, /Vikrant|Vikramaditya|Liaoning|Shandong/, /LPD|071|Ropucha|San Antonio/, /midget|Ghadir/, /Coast Guard|CCG/, /anti-ship|Harpoon|Type 12|Neptune|Bastion|Qeshm|HF-3|Hodeidah|SSM/i];
   return type + ':' + tags.map(r => r.test(name) ? 1 : 0).join('');
 }
+export const BRAIN_H = 3.4;
+function aiBrain(nation) {
+  const col = new THREE.Color(NATIONS[nation].color);
+  const add2 = (geo, mat, y = 0) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; return m; };
+  const g = new THREE.Group();
+  const glow = (o = 0.9) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  g.add(add2(new THREE.CylinderGeometry(0.4, 0.45, 0.08, 24), new THREE.MeshStandardMaterial({ color: 0x5a646e, metalness: 0.6, roughness: 0.4 }), 0.04));
+  g.add(add2(new THREE.TorusGeometry(0.42, 0.02, 8, 40).rotateX(Math.PI / 2), glow(1), 0.09));
+  g.add(add2(new THREE.CylinderGeometry(0.06, 0.35, BRAIN_H, 24, 1, true), glow(0.16), BRAIN_H / 2));
+  const s = new THREE.Group(); s.name = 'spin'; s.position.y = BRAIN_H; g.add(s);
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 16), glow(0.95)));
+  s.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.85, 1)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, toneMapped: false })));
+  for (const [r, rx, rz] of [[1.15, Math.PI / 2, 0], [1.3, 1.1, 0.5], [1.45, 0.4, -0.7]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 6, 64), glow(0.8)); t.rotation.set(rx, 0, rz); s.add(t); }
+  const pts = []; for (let i = 0; i < 40; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(0.5 + Math.random() * 0.4); pts.push(v.x, v.y, v.z); }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  s.add(new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07, transparent: true, blending: THREE.AdditiveBlending })));
+  return g;
+}
 export function buildModel(nation, type, name = '') {
+  if (type === 'core') return aiBrain(nation);
   const key = nation + '|' + variantKey(type, name);
   let b = BAKED.get(key);
   if (!b) { b = bake(buildRaw(nation, type, name)); BAKED.set(key, b); }

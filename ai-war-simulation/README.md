@@ -9,6 +9,18 @@ An interactive 3D globe showing how national military AI networks would **sense,
 | India – Pakistan (LoC) | India vs Pakistan | Hypothetical escalation |
 | Taiwan Strait & W. Pacific | Taiwan + United States + Japan vs China | Hypothetical |
 
+**v4 additions**
+- **About 30-second autoplay**: a cinematic camera tours all four conflict zones. Clicking or dragging the map hands you control and stops the autoplay. The ▶ Autoplay button restarts it.
+- **New map controls**: drag pans the ground under your finger, scroll or pinch zooms smoothly, and right-drag or two fingers rotate and tilt, with inertia. A **North-up** button resets the orientation. The playback-speed buttons and the debrief have been removed.
+- **National AI models** appear as holograms at each country's geographic centre. Animated data flows show satellites downlinking to the AI model, the AI model tasking its forces through regional nodes, and kill chains (satellite → AI → launcher) on every strike.
+- **Bottom taskbar** with buttons for each conflict zone (Ukraine vs Russia, Israel & US vs Iran, India vs Pakistan, Taiwan · US · Japan vs China) and the tools.
+- **Expanded Indian order of battle**:
+  - **IAF**: Rafale, Su-30MKI (including BrahMos-A), MiG-29, Mirage 2000, Jaguar and Tejas squadrons; Netra and Phalcon AWACS; Il-78 tankers; Apache, Prachand and Chinook helicopters; four S-400 sectors plus Akash, MRSAM and SPYDER.
+  - **Army**: strike-corps armour, Pinaka, K9 Vajra, M777, BrahMos and Pralay.
+  - **Navy**: Western and Eastern Fleets, both carrier groups, P-8I and MQ-9B.
+  - **Satellites**: Cartosat-3, EMISAT, GSAT-7/7A and NavIC.
+- The India–Pakistan scenario is weighted toward India's larger, integrated force.
+
 **v3 additions**
 - Detailed procedural 3D models (fighters by family — stealth, delta-canard, twin-tail, single-engine; B-2, Tu-95/B-52, Tu-160/B-1; AWACS with spinning rotodomes; helicopters; tankers; maritime patrol; drones), warships with superstructure/VLS/guns/masts, carriers with jets on deck, submarines, tanks, SAM launchers, radars, launchers and bases. Models scale up when zoomed out so they stay readable.
 - 31 naval task groups (carrier strike groups, amphibious groups, Black Sea Fleet, IRGC swarms, Western Fleet, PLAN carrier groups, Japanese escort flotillas, etc.) moving in formation, with ship wakes and aircraft contrails.
