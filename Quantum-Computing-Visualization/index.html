@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How a Quantum Computer Works | By Yassin Xaviour</title>
+  <meta name="claude:search" content="An explorable 3D quantum computer. Basic mode is a gallery of twelve animated quantum concepts, such as superposition, entanglement and interference, each with a real-life example. In-depth mode is a large, running superconducting quantum computer where every part, from the dilution refrigerator to individual qubits, can be tapped to see how it works, why it is needed and the science behind it.">
+  <meta name="description" content="Explore a working quantum computer in 3D. Basic: animated concepts with real-life examples. In-depth: tap any part of a large running machine. By Yassin Xaviour.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2212%22 fill=%22none%22 stroke=%22%23f2c063%22 stroke-width=%223%22/%3E%3Ccircle cx=%2222%22 cy=%227%22 r=%223%22 fill=%22%23a98bff%22/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div id="labels"></div>
+  <div id="tip" hidden></div>
+  <div id="flash"></div>
+  <div id="loading">Cooling the fridge…</div>
+
+  <div id="corner">
+  <div id="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="#f2c063" stroke-width="1.6"/><ellipse cx="16" cy="16" rx="12" ry="4.5" fill="none" stroke="#38d6ff" stroke-width="1.2"/><line x1="16" y1="16" x2="22" y2="7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="22" cy="7" r="2.4" fill="#a98bff"/></svg>
+    <span><b>How a Quantum Computer Works</b><small id="modeNote">Basic · 12 concepts</small></span>
+  </div>
+  <div class="mode" role="group" aria-label="Mode"><button data-level="basic" class="on">Basic</button><button data-level="deep">In-depth</button></div>
+  <button id="btnBack" class="back" hidden>← All concepts</button>
+  </div>
+  <p id="hint">Tap any exhibit to see how it works · drag to rotate · pinch or scroll to zoom</p>
+
+  <section id="runbar" hidden>
+    <ol id="runSteps"></ol>
+    <div class="runfig"><canvas id="runFig"></canvas><span id="runNote"></span></div>
+  </section>
+
+  <aside id="card" hidden aria-live="polite">
+    <div class="chead">
+      <div><p id="cTag"></p><h2 id="cName"></h2></div>
+      <button id="cClose" class="x" aria-label="Close">×</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button data-tab="how" class="on">How it works</button><button data-tab="ex">Real-life example</button><button data-tab="why">In a quantum computer</button><button data-tab="sci">Science</button>
+    </div>
+    <div id="cBody">
+      <canvas id="demo"></canvas>
+      <div class="ctext">
+        <div class="tpane" data-tab="how"><p id="cWhat" class="lead"></p><p id="cHow"></p></div>
+        <div class="tpane" data-tab="ex" hidden><p id="cEx"></p></div>
+        <div class="tpane" data-tab="why" hidden><p id="cWhy"></p></div>
+        <div class="tpane" data-tab="sci" hidden><p id="cSci"></p><ul id="cFacts"></ul></div>
+        <div class="cact"><button id="cInside" class="primary" hidden>Go inside the chip</button><button id="cNext" class="ghost"></button></div>
+      </div>
+    </div>
+  </aside>
+
+  <nav id="parts" hidden>
+    <div class="phead"><b id="partsTitle">All parts</b><span id="partsCount"></span><button id="partsClose" class="x" aria-label="Close">×</button></div>
+    <input id="partsSearch" type="search" placeholder="Search…" aria-label="Search">
+    <div id="partsList"></div>
+  </nav>
+
+  <section id="types" hidden>
+    <div class="phead"><b>Other types of quantum computers</b><button id="typesClose" class="x" aria-label="Close">×</button></div>
+    <div class="types-grid" id="typesGrid"></div>
+  </section>
+
+  <footer id="taskbar">
+    <div class="tools">
+      <button id="btnRun" class="run">▶ Run a program</button>
+      <button id="btnChip" class="tb">Inside the chip</button>
+      <button id="btnXray" class="tb on">X-ray</button>
+      <button id="btnLabels" class="tb">Labels: main</button>
+      <button id="btnParts" class="tb">All parts</button>
+      <button id="btnTypes" class="tb">Other types</button>
+      <button id="btnHome" class="tb">Reset view</button>
+    </div>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
