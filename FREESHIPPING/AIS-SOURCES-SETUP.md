@@ -1,23 +1,40 @@
-# AIS provider integration
+# AIS source setup and licensing
 
-FREESHIPPING TRACKER now has adapters for OpenSeaFeed and Open Waters. AISStream and AISHub require a private edge proxy because neither provider's credentials may be placed in this public GitHub Pages application.
+## Enabled in GitHub Pages
 
-## Provider requirements
+### Open Waters AIS
 
-- AISStream: create an API key and configure it as a server-side secret named AISSTREAM_API_KEY. AISStream explicitly prohibits direct browser connections. The proxy must open wss://stream.aisstream.io/v0/stream and subscribe with the API key, then forward only AIS JSON frames to the browser.
-- AISHub: access is reciprocal. Operate and contribute a genuine AIS receiver feed, apply through https://www.aishub.net/join-us, and use the API key issued after approval. The API is polled no more than once per minute. Keep AISHUB_API_KEY server-side and return normalized GeoJSON to the browser.
-- OpenSeaFeed: existing anonymous live stream, delayed snapshot and 48-hour downsampled history. Contributor access can expand area and history.
-- Open Waters: existing anonymous regional snapshot polling and stream endpoints. Coverage and freshness vary by region.
+- Endpoint: `wss://ais.openwaters.io/v1/stream` and `https://ais.openwaters.io/v1/vessels`.
+- Anonymous access is free for non-commercial use; no API key is required.
+- Anonymous limits documented by Open Waters: 2 concurrent streams per address, 20 messages/second per stream, 100 square degrees per stream/query, and 20 area/list queries per minute.
+- The app polls 15 regional snapshots per minute (one request every 4 seconds) and leaves headroom for track requests. The live subscription uses two 7° × 7° boxes (98 square degrees total) and rotates every 12 seconds.
+- The API's source/attribution/license metadata is retained with each vessel record. Underlying source licenses vary; preserve their credits and follow each source's terms.
+- Documentation: https://openwaters.io/api/ais/
 
-## Deployment sequence
+### Digitraffic / Fintraffic
 
-1. Deploy a private edge worker with WebSocket route /aisstream and HTTP route /aishub.
-2. Store AISSTREAM_API_KEY and AISHUB_API_KEY as worker secrets. Do not commit them to this repository.
-3. For AISStream, the worker must subscribe server-side to the desired bounding boxes and forward PositionReport, StandardClassBPositionReport, ExtendedClassBPositionReport and LongRangeAisBroadcastMessage frames over WebSocket.
-4. For AISHub, poll https://data.aishub.net/ws.php?username=KEY&format=1&output=json&interval=60 at most once per minute, cache the response, and convert MMSI, LATITUDE, LONGITUDE, NAME, IMO, TYPE, SOG, COG, HEADING and TIME into GeoJSON features.
-5. Set window.FREESHIPPING_CONFIG = { proxyUrl: 'https://YOUR-WORKER.workers.dev' } before the main application script in index.html. The application will connect to /aisstream and poll /aishub every 65 seconds.
-6. Check the worker health endpoint and browser console. A source is only active after its credentials and service access have been configured.
+- Endpoint: `https://meri.digitraffic.fi/api/ais/v1/locations`.
+- No API key is required. The app polls a 500 km radius around Helsinki once per minute and sends the documented `Digitraffic-User` application-identification header.
+- Location coordinates are GeoJSON [longitude, latitude]. `timestampExternal` is milliseconds since epoch.
+- Licence: Creative Commons Attribution 4.0 (CC BY 4.0).
+- Official documentation: https://www.digitraffic.fi/en/marine-traffic/
 
-## Important
+## Not enabled: BarentsWatch
 
-AISHub API access is granted to qualifying contributors; a key cannot be generated merely by registering. Its public API allows one request per minute. Do not scrape the website or relay raw data in violation of its terms. Display AISHub contributor attribution. AIS data is delayed/incomplete and is not for navigation.
+BarentsWatch publishes separate Norwegian Coastal Administration live AIS coverage, including Norwegian coastal and Svalbard areas. It excludes some smaller fishing and leisure vessels and is geographically limited to Norwegian maritime zones. API use requires a registered AIS client and OAuth client-credentials token (`scope=ais`). The client secret must be stored in a server-side environment secret and exchanged for a short-lived access token by a backend/edge worker. Never add either secret or token to `index.html`, a public JavaScript module, or Git history.
+
+Documentation:
+- https://developer.barentswatch.no/docs/AIS/live-ais-api/
+- https://developer.barentswatch.no/docs/appreg/
+
+## Not enabled: AISHub
+
+AISHub access is reciprocal: an operator must contribute a qualifying AIS receiver and obtain approved access. Do not scrape its website or redistribute data outside its terms. Keep its credentials server-side if access is granted.
+
+## Removed
+
+AISStream-specific browser relay code and its Cloudflare Worker were removed. The old worker expected a secret for a service no longer available.
+
+## Security
+
+No provider secret or API key is committed in this folder. GitHub Pages is a public static site; any credential placed in its JavaScript is public to every visitor. Add credentialed sources only through a backend/edge worker with secrets configured outside Git.
