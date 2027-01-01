@@ -563,6 +563,7 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
   if(!fromSnapshot){const last=s.points[s.points.length-1];if(!last||last.lat!==v.lat||last.lon!==v.lon){s.points.push({lat:v.lat,lon:v.lon,time:v.time});if(s.points.length>MAX_POINTS)s.points.shift();}
    received++;lastAt=Date.now();const eventMs=Date.parse(v.time);if(Number.isFinite(eventMs)){lastEventAt=eventMs;}else{}if(window.oceanUI)window.oceanUI.setCounts(vessels.size.toLocaleString(),received.toLocaleString());
   }
+  if(window.oceanUI)window.oceanUI.setCounts(vessels.size.toLocaleString(),received.toLocaleString());
   if(selected&&selected.mmsi===v.mmsi){selected=s;updateDetail(s);if(!historyLoading)drawTracks();}scheduleRender();
  }
  // Independent public Baltic AIS source. Regional coverage only; no credential required.
@@ -582,7 +583,7 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
     if(!Array.isArray(coords)||coords.length<2)continue;
     const mmsi=String(p.mmsi??p.MMSI??feature.id??'');
     const lat=Number(coords[1]),lon=Number(coords[0]);
-    if(!/^\\d{9}$/.test(mmsi)||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+    if(!/^\d{9}$/.test(mmsi)||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
     const timestamp=p.timestampExternal??p.timestamp??p.time;
     const time=typeof timestamp==='number'?new Date(timestamp).toISOString():timestamp||new Date().toISOString();
     addPosition({mmsi,lat,lon,name:String(p.name||p.shipName||''),type:p.shipType??p.type??'',imo:p.imo??'',sog:Number(p.sog),cog:Number(p.cog),heading:Number(p.heading),time,source:'Digitraffic / Fintraffic AIS',attribution:'Digitraffic / Fintraffic · CC BY 4.0'},true);
