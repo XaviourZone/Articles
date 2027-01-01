@@ -565,6 +565,37 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
   }
   if(selected&&selected.mmsi===v.mmsi){selected=s;updateDetail(s);if(!historyLoading)drawTracks();}scheduleRender();
  }
+ // Independent public Baltic AIS source. Regional coverage only; no credential required.
+ let digitrafficBusy=false,digitrafficCreditAdded=false;
+ async function loadDigitraffic(){
+  if(digitrafficBusy)return;
+  digitrafficBusy=true;
+  try{
+   const url='https://meri.digitraffic.fi/api/ais/v1/locations?radius=500&latitude=60.16&longitude=24.94';
+   const res=await fetch(url,{headers:{Accept:'application/geo+json, application/json','Digitraffic-User':'XaviourZone/OpenOceans/1.0'},cache:'no-store'});
+   if(!res.ok)throw new Error('HTTP '+res.status);
+   const data=await res.json();
+   const features=Array.isArray(data.features)?data.features:[];
+   let merged=0;
+   for(const feature of features){
+    const p=feature.properties||{},coords=feature.geometry&&feature.geometry.coordinates;
+    if(!Array.isArray(coords)||coords.length<2)continue;
+    const mmsi=String(p.mmsi??p.MMSI??feature.id??'');
+    const lat=Number(coords[1]),lon=Number(coords[0]);
+    if(!/^\\d{9}$/.test(mmsi)||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+    const timestamp=p.timestampExternal??p.timestamp??p.time;
+    const time=typeof timestamp==='number'?new Date(timestamp).toISOString():timestamp||new Date().toISOString();
+    addPosition({mmsi,lat,lon,name:String(p.name||p.shipName||''),type:p.shipType??p.type??'',imo:p.imo??'',sog:Number(p.sog),cog:Number(p.cog),heading:Number(p.heading),time,source:'Digitraffic / Fintraffic AIS',attribution:'Digitraffic / Fintraffic · CC BY 4.0'},true);
+    merged++;
+   }
+   if(!digitrafficCreditAdded&&leafletMap?.attributionControl){
+    leafletMap.attributionControl.addAttribution('AIS: <a href="https://www.digitraffic.fi/en/marine-traffic/" target="_blank" rel="noopener">Digitraffic / Fintraffic</a> · CC BY 4.0');
+    digitrafficCreditAdded=true;
+   }
+   console.info('Digitraffic AIS: '+merged+' positions received (Baltic region).');
+  }catch(err){console.warn('Digitraffic AIS unavailable; other sources continue.',err);}
+  finally{digitrafficBusy=false;}
+ }
  function decodeSnapshotItem(item){
   if(!item||typeof item!=='object')return null;
   const p=item.properties||item.MetaData||item.metadata||item;
@@ -676,6 +707,7 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
  $('searchGo').onclick=searchVessel;$('vesselSearch').addEventListener('input',renderSuggestions);$('vesselSearch').addEventListener('focus',renderSuggestions);
  $('vesselSearch').addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&suggestionItems.length){e.preventDefault();suggestionIndex=Math.min(suggestionIndex+1,suggestionItems.length-1);suggestionBox.querySelectorAll('.suggestion').forEach((b,i)=>b.classList.toggle('active',i===suggestionIndex));}else if(e.key==='ArrowUp'&&suggestionItems.length){e.preventDefault();suggestionIndex=Math.max(0,suggestionIndex-1);suggestionBox.querySelectorAll('.suggestion').forEach((b,i)=>b.classList.toggle('active',i===suggestionIndex));}else if(e.key==='Enter'){e.preventDefault();if(suggestionIndex>=0&&suggestionItems[suggestionIndex])chooseSuggestion(suggestionItems[suggestionIndex]);else searchVessel();}else if(e.key==='Escape')closeSuggestions();});
  document.addEventListener('click',e=>{if(!$('searchPanel').contains(e.target))closeSuggestions();});
+ loadDigitraffic();setInterval(loadDigitraffic,60000);
  // Open Waters runs as an independent adapter and merges into the same MMSI store.
  import('./openwaters-ais.js').then(({addOpenWaters})=>{
   addOpenWaters(leafletMap,{refreshMs:30000,onPosition:record=>addPosition(record,true)});
