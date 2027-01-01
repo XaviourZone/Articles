@@ -678,7 +678,7 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
  document.addEventListener('click',e=>{if(!$('searchPanel').contains(e.target))closeSuggestions();});
  // Open Waters runs as an independent adapter and merges into the same MMSI store.
  import('./openwaters-ais.js').then(({addOpenWaters})=>{
-  addOpenWaters(leafletMap,(record,isSnapshot)=>addPosition(record,isSnapshot));
+  addOpenWaters(leafletMap,{refreshMs:30000,onPosition:record=>addPosition(record,true)});
  }).catch(err=>console.warn('OPEN OCEANS: Open Waters adapter unavailable; other feeds continue.',err));
  try{connect();}catch(err){setStatus('STARTUP ERROR');$('trackNote').textContent='Startup error: '+(err&&err.message?err.message:String(err));console.error('OPEN OCEANS startup error:',err);}
  });
