@@ -603,11 +603,46 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
  function showTrackPoint(p){if(!p)return;const stamp=formatTrackTime(p.time);toast('MMSI '+(selected?selected.mmsi:'—')+' · '+(stamp?stamp+' UTC · ':'')+'LAT '+p.lat.toFixed(4)+'° · LON '+p.lon.toFixed(4)+'°');}
  function drawTracks(){sync2DMarkers(true);const points=selected&&selected.points?selected.points:[];$('trackPoints').textContent=points.length.toLocaleString();$('showHistory').disabled=points.length<2;$('showHistory').classList.toggle('active',showHistory);$('showHistory').textContent=showHistory?'HIDE HISTORY':'SHOW HISTORY';const validTimes=points.map(p=>{const t=formatTrackTime(p.time);return t?Date.parse(t+'Z'):NaN;}).filter(Number.isFinite);$('trackRange').textContent=validTimes.length?new Date(Math.min(...validTimes)).toISOString().slice(0,10)+' — '+new Date(Math.max(...validTimes)).toISOString().slice(0,10):'TIME UNAVAILABLE';}
  function parseHistory(data){
-  const out=[];function push(lat,lon,time){lat=Number(lat);lon=Number(lon);if(valid(lat)&&valid(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)out.push({lat,lon,time:time||''});}
-  function visit(x){if(!x)return;if(Array.isArray(x)){for(const a of x){if(Array.isArray(a)&&a.length>=2&&typeof a[0]==='number')push(a[1],a[0]);else if(a&&typeof a==='object')visit(a);}return;}if(x.type==='FeatureCollection'&&Array.isArray(x.features)){x.features.forEach(visit);return;}if(x.type==='Feature'&&x.geometry){visit(x.geometry);return;}if(x.type==='LineString'&&Array.isArray(x.coordinates)){visit(x.coordinates);return;}if(x.geometry){visit(x.geometry);return;}const lat=x.lat??x.latitude??x.Latitude,lon=x.lon??x.lng??x.longitude??x.Longitude;if(lat!==undefined&&lon!==undefined){push(lat,lon,x.time??x.time_utc??x.timestamp??x.timestamp_utc);return;}for(const k of ['positions','history','track','points','data','results','coordinates'])if(x[k]){visit(x[k]);return;}}
+  const out=[];
+  function push(lat,lon,time){lat=Number(lat);lon=Number(lon);if(valid(lat)&&valid(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)out.push({lat,lon,time:time||''});}
+  function visit(x){
+   if(!x)return;
+   if(Array.isArray(x)){for(const a of x){if(Array.isArray(a)&&a.length>=2&&typeof a[0]==='number')push(a[1],a[0]);else if(a&&typeof a==='object')visit(a);}return;}
+   if(x.type==='FeatureCollection'&&Array.isArray(x.features)){x.features.forEach(visit);return;}
+   if(x.type==='Feature'&&x.geometry){
+    const props=x.properties||{},coords=x.geometry.coordinates||[],times=props.times||props.timestamps||[];
+    if(x.geometry.type==='LineString'&&Array.isArray(coords)){coords.forEach((p,i)=>{if(Array.isArray(p)&&p.length>=2)push(p[1],p[0],times[i]||'');});return;}
+    if(x.geometry.type==='Point'&&Array.isArray(coords)){push(coords[1],coords[0],times[0]||props.time||'');return;}
+    visit(x.geometry);return;
+   }
+   if(x.type==='LineString'&&Array.isArray(x.coordinates)){visit({type:'Feature',geometry:x,properties:x.properties||{}});return;}
+   if(x.geometry){visit(x.geometry);return;}
+   const lat=x.lat??x.latitude??x.Latitude,lon=x.lon??x.lng??x.longitude??x.Longitude;
+   if(lat!==undefined&&lon!==undefined){push(lat,lon,x.time??x.time_utc??x.timestamp??x.timestamp_utc);return;}
+   for(const k of ['positions','history','track','points','data','results','coordinates'])if(x[k]){visit(x[k]);return;}
+  }
   visit(data);return out;
  }
- async function loadHistory(s){historyLoading=true;$('trackNote').textContent='Loading recent public AIS history…';try{const res=await fetch(API+'/history/'+encodeURIComponent(s.mmsi),{headers:{Accept:'application/json'}});if(!res.ok)throw new Error('History endpoint returned HTTP '+res.status);const data=await res.json(),points=parseHistory(data);if(selected&&selected.mmsi===s.mmsi){const live=s.points||[],merged=[...points,...live].filter((p,i,a)=>i===0||p.lat!==a[i-1].lat||p.lon!==a[i-1].lon);s.points=merged.slice(-MAX_POINTS);selected=s;$('trackNote').textContent=points.length?'Loaded '+points.length+' recent historical fixes. New live AIS reports will extend this track.':'No historical fixes returned yet. The live trail will grow as new reports arrive.';drawTracks();}}catch(err){if(selected&&selected.mmsi===s.mmsi)$('trackNote').textContent='Historical track unavailable right now ('+err.message+'). Live trail is still recording new positions.';}finally{historyLoading=false;}}
+ async function loadHistory(s){
+  historyLoading=true;$('trackNote').textContent='Loading recent AIS history from available providers…';
+  try{
+   let points=[],errors=[];
+   const urls=[
+    'https://ais.openwaters.io/v1/vessels/'+encodeURIComponent(s.mmsi)+'/track?limit=1000&interval=5m',
+    API+'/history/'+encodeURIComponent(s.mmsi)
+   ];
+   for(const url of urls){
+    try{const res=await fetch(url,{headers:{Accept:'application/geo+json, application/json'}});if(!res.ok)throw new Error('HTTP '+res.status);const data=await res.json();points=parseHistory(data);if(points.length)break;}catch(err){errors.push(err.message);}
+   }
+   if(selected&&selected.mmsi===s.mmsi){
+    const live=s.points||[],merged=[...points,...live].sort((a,b)=>{const ta=Date.parse(a.time)||0,tb=Date.parse(b.time)||0;return ta-tb;}).filter((p,i,a)=>i===0||p.lat!==a[i-1].lat||p.lon!==a[i-1].lon);
+    s.points=merged.slice(-MAX_POINTS);selected=s;
+    $('trackNote').textContent=points.length?'Loaded '+points.length+' historical fixes (Open Waters first, OpenSeaFeed fallback). New live reports extend this track.': 'No historical fixes returned by either provider. The live trail will grow as new reports arrive.'+(errors.length?' Providers: '+errors.join(', '):'');
+    drawTracks();
+   }
+  }catch(err){if(selected&&selected.mmsi===s.mmsi)$('trackNote').textContent='Historical track unavailable ('+err.message+'). Live trail is still recording new positions.';}
+  finally{historyLoading=false;}
+ }
  function updateDetail(s){$('shipSource').textContent=s.source||'AIS';$('shipName').textContent=s.name||'Unknown vessel';$('shipMmsi').textContent='MMSI '+s.mmsi;$('sog').textContent=Number.isFinite(s.sog)&&s.sog<102?' '+fmt(s.sog,1)+' kn':'—';$('cog').textContent=Number.isFinite(s.cog)&&s.cog<=360?fmt(s.cog,0)+'°':'—';$('shipType').textContent=s.type||'Unknown';$('imo').textContent=s.imo||'—';$('lat').textContent=fmt(s.lat,4)+'°';$('lon').textContent=fmt(s.lon,4)+'°';$('lastReportTime').textContent=formatTrackTime(s.time)||'—';if(s.points&&s.points.length)$('trackPoints').textContent=s.points.length.toLocaleString();}
  function selectVessel(v){const s=vessels.get(v.mmsi)||v;selected=s;$('detail').classList.add('show');updateDetail(s);loadVesselPhoto(s);sync2DMarkers(true);if(leafletMap){leafletMap.setView([s.lat,s.lon],Math.max(leafletMap.getZoom(),8),{animate:true});sync2DMarkers(true);}$('trackNote').textContent='Loading recent public AIS history…';loadHistory(s);drawTracks();}
  $('showHistory').onclick=()=>{if(!selected||!selected.points||selected.points.length<2)return;showHistory=!showHistory;drawTracks();};
@@ -641,17 +676,33 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
  $('vesselSearch').addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&suggestionItems.length){e.preventDefault();suggestionIndex=Math.min(suggestionIndex+1,suggestionItems.length-1);suggestionBox.querySelectorAll('.suggestion').forEach((b,i)=>b.classList.toggle('active',i===suggestionIndex));}else if(e.key==='ArrowUp'&&suggestionItems.length){e.preventDefault();suggestionIndex=Math.max(0,suggestionIndex-1);suggestionBox.querySelectorAll('.suggestion').forEach((b,i)=>b.classList.toggle('active',i===suggestionIndex));}else if(e.key==='Enter'){e.preventDefault();if(suggestionIndex>=0&&suggestionItems[suggestionIndex])chooseSuggestion(suggestionItems[suggestionIndex]);else searchVessel();}else if(e.key==='Escape')closeSuggestions();});
  document.addEventListener('click',e=>{if(!$('searchPanel').contains(e.target))closeSuggestions();});
  // Automatic reconnect is handled by the feed connection manager.
- // Native anonymous Open Waters live stream. Open Waters aggregates partner feeds,
- // including AISStream; AISHub positions are included in its periodic upstream snapshots.
- let openWatersLive=null,openWatersLiveRetry=0,openWatersLiveTimer=null;
+ // Anonymous Open Waters live stream. Rotate one permitted area at a time so the live
+ // subscription covers the same global corridors as the snapshot poller.
+ let openWatersLive=null,openWatersLiveRetry=0,openWatersLiveTimer=null,openWatersStreamRotate=null,openWatersStreamAreaIndex=0;
+ function subscribeOpenWatersArea(){
+  if(!openWatersLive||openWatersLive.readyState!==WebSocket.OPEN)return;
+  const area=OPEN_WATERS_AREAS[openWatersStreamAreaIndex++%OPEN_WATERS_AREAS.length];
+  const parts=area.bbox.split(',').map(Number);
+  openWatersLive.send(JSON.stringify({type:'subscribe',bbox:[[parts[0],parts[1],parts[2],parts[3]]],snapshot:true}));
+  console.info('Open Waters live subscription:',area.name);
+ }
  function connectOpenWatersLive(){
-  clearTimeout(openWatersLiveTimer);try{if(openWatersLive)openWatersLive.close();}catch(e){}
+  clearTimeout(openWatersLiveTimer);clearInterval(openWatersStreamRotate);
+  try{if(openWatersLive)openWatersLive.close();}catch(e){}
   try{
    openWatersLive=new WebSocket('wss://ais.openwaters.io/v1/stream');
-   openWatersLive.onopen=()=>{openWatersLiveRetry=0;openWatersLive.send(JSON.stringify({type:'subscribe',bbox:[[-5,70,5,80]],snapshot:true}));console.info('Open Waters live stream subscribed: Central Indian Ocean');};
-   openWatersLive.onmessage=ev=>{try{const event=JSON.parse(ev.data);if(event.type!=='event')return;const mmsi=String(event.mmsi||'');const lat=Number(event.lat),lon=Number(event.lon);if(!/^\d{9}$/.test(mmsi)||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;addPosition({mmsi,lat,lon,name:String(event.name||event.ship_name||''),type:event.type_code??event.ship_type??'',imo:event.imo??'',sog:Number(event.sog),cog:Number(event.cog),heading:Number(event.heading),time:event.time||new Date().toISOString(),source:'Open Waters Live'},false);}catch(err){console.warn('Open Waters live event decode failed',err);}};
+   openWatersLive.onopen=()=>{
+    openWatersLiveRetry=0;subscribeOpenWatersArea();
+    openWatersStreamRotate=setInterval(subscribeOpenWatersArea,15000);
+   };
+   openWatersLive.onmessage=ev=>{try{
+    const event=JSON.parse(ev.data);if(event.type!=='event')return;
+    const mmsi=String(event.mmsi||''),lat=Number(event.lat),lon=Number(event.lon);
+    if(!/^\d{9}$/.test(mmsi)||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return;
+    addPosition({mmsi,lat,lon,name:String(event.name||event.ship_name||''),type:event.type_code??event.ship_type??'',imo:event.imo??'',sog:Number(event.sog),cog:Number(event.cog),heading:Number(event.heading),time:event.time||new Date().toISOString(),source:'Open Waters · '+String(event.source||'network')},false);
+   }catch(err){console.warn('Open Waters live event decode failed',err);}};
    openWatersLive.onerror=()=>console.warn('Open Waters live stream connection error');
-   openWatersLive.onclose=()=>{openWatersLiveTimer=setTimeout(connectOpenWatersLive,Math.min(60000,2500*Math.pow(2,openWatersLiveRetry++)));};
+   openWatersLive.onclose=()=>{clearInterval(openWatersStreamRotate);openWatersLiveTimer=setTimeout(connectOpenWatersLive,Math.min(60000,2500*Math.pow(2,openWatersLiveRetry++)));};
   }catch(err){console.warn('Open Waters live stream unavailable',err);}
  }
  const OPEN_WATERS_AREAS=[
@@ -670,15 +721,26 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
   {name:'North Sea',bbox:'50,0,59,9'},
   {name:'English Channel',bbox:'45,-5,54,4'},
   {name:'Western Mediterranean',bbox:'35,-5,44,4'},
-  {name:'Caribbean Sea',bbox:'10,-80,19,-71'}
+  {name:'Caribbean Sea',bbox:'10,-80,19,-71'},
+  {name:'West Africa',bbox:'0,-10,9,-1'},
+  {name:'Brazil approaches',bbox:'-10,-50,-1,-41'},
+  {name:'South Atlantic',bbox:'-30,-20,-21,-11'},
+  {name:'Cape of Good Hope',bbox:'-40,15,-31,24'},
+  {name:'East Africa',bbox:'-10,40,-1,49'},
+  {name:'Persian Gulf approaches',bbox:'20,50,29,59'},
+  {name:'Indonesia approaches',bbox:'-10,100,-1,109'},
+  {name:'Australia east coast',bbox:'-30,145,-21,154'},
+  {name:'US East Coast',bbox:'30,-80,39,-71'},
+  {name:'US West Coast',bbox:'30,-130,39,-121'},
+  {name:'Gulf of Mexico',bbox:'20,-100,29,-91'}
  ];
  let openWatersAreaIndex=0;
  async function loadOpenWaters(){
   const area=OPEN_WATERS_AREAS[openWatersAreaIndex++%OPEN_WATERS_AREAS.length];
   try{
    // Anonymous Open Waters requests are capped at 100 square degrees per request.
-   // Rotate eight high-traffic 10° × 10° corridors, one every five seconds.
-   // API defaults: stationary contacts up to 7 days; moving contacts up to 30 minutes.
+   // Rotate 9° × 9° corridors to broaden coverage while respecting the anonymous area cap.
+   // Snapshot defaults retain recent moving and stationary contacts.
    const res=await fetch('https://ais.openwaters.io/v1/vessels?bbox='+area.bbox,{headers:{Accept:'application/geo+json, application/json'}});
    if(!res.ok)throw new Error('Open Waters HTTP '+res.status);
    const data=await res.json(),features=Array.isArray(data.features)?data.features:[];
@@ -688,13 +750,37 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
     if(!coords||coords.length<2)continue;
     const mmsi=String(p.mmsi??f.id??'');if(!/^\d{9}$/.test(mmsi))continue;
     const seen=p.seen??p.time??p.timestamp??new Date().toISOString();
-    addPosition({mmsi,lat:Number(coords[1]),lon:Number(coords[0]),name:String(p.name||''),type:p.type??'',imo:p.imo??'',sog:Number(p.sog),cog:Number(p.cog),heading:Number(p.heading),time:seen,source:'Open Waters · '+String(p.source||'AIScast')},true);
+    addPosition({mmsi,lat:Number(coords[1]),lon:Number(coords[0]),name:String(p.name||''),type:p.type??'',imo:p.imo??'',sog:Number(p.sog),cog:Number(p.cog),heading:Number(p.heading),time:seen,source:'Open Waters · '+String(p.source||'network')},true);
     merged++;
    }
    // Provider attribution is retained in diagnostics only; no redundant source panel.
    // Feed sync is intentionally quiet; status counters are updated in the header.
    
   }catch(err){console.warn('OPEN OCEANS: Open Waters '+area.name+' source unavailable.',err);}
+ }
+ // Independent government AIS source: Fintraffic / Digitraffic (Finland and nearby Baltic).
+ // Public API, no key; CC BY 4.0. Poll once per minute and identify the application.
+ let fintrafficBusy=false;
+ async function loadFintraffic(){
+  if(fintrafficBusy)return;fintrafficBusy=true;
+  try{
+   const url='https://meri.digitraffic.fi/api/ais/v1/locations?radius=500&latitude=60.16&longitude=24.94';
+   const res=await fetch(url,{headers:{Accept:'application/geo+json, application/json','Digitraffic-User':'XaviourZone/OpenOceans/1.0'}});
+   if(!res.ok)throw new Error('Fintraffic HTTP '+res.status);
+   const data=await res.json(),features=Array.isArray(data.features)?data.features:[];
+   let merged=0;
+   for(const f of features){
+    const p=f.properties||{},coords=f.geometry&&f.geometry.coordinates;
+    if(!coords||coords.length<2)continue;
+    const mmsi=String(p.mmsi??p.MMSI??f.id??'');if(!/^\d{9}$/.test(mmsi))continue;
+    const rawTime=p.timestampExternal??p.timestamp_external??p.time??p.timestamp;
+    const time=typeof rawTime==='number'?new Date(rawTime).toISOString():(rawTime||new Date().toISOString());
+    addPosition({mmsi,lat:Number(coords[1]),lon:Number(coords[0]),name:String(p.name??p.shipName??''),type:p.type??p.aisType??'',imo:p.imo??'',sog:Number(p.sog),cog:Number(p.cog),heading:Number(p.heading),time,source:'Fintraffic / digitraffic.fi · CC BY 4.0'},true);
+    merged++;
+   }
+   if(merged)console.info('Fintraffic AIS positions merged:',merged);
+  }catch(err){console.warn('OPEN OCEANS: Fintraffic source unavailable.',err);}
+  finally{fintrafficBusy=false;}
  }
  async function loadVesselPhoto(s){
   const panel=$('shipPhoto'),credit=$('photoCredit');if(!panel||!credit)return;
@@ -751,6 +837,7 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
  function tickClock(){const now=new Date();if(window.oceanUI)window.oceanUI.setUtc(now.toISOString().slice(11,19));}
  tickClock();setInterval(tickClock,1000);
  loadFleetSnapshot();setInterval(loadFleetSnapshot,10*60*1000);loadOpenWaters();setInterval(loadOpenWaters,5*1000);
+ loadFintraffic();setInterval(loadFintraffic,60*1000);
  connectOpenWatersLive();
  // Optional AISStream relay. The API key is held only as a Cloudflare Worker secret.
  let aisStreamSocket=null,aisStreamRetry=0,aisStreamTimer=null;
