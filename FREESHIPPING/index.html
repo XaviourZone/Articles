@@ -676,9 +676,10 @@ small,.mmsi,.eyebrow,.detailSectionTitle,.grid label,.headerCountStrip,.chip{let
  $('searchGo').onclick=searchVessel;$('vesselSearch').addEventListener('input',renderSuggestions);$('vesselSearch').addEventListener('focus',renderSuggestions);
  $('vesselSearch').addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&suggestionItems.length){e.preventDefault();suggestionIndex=Math.min(suggestionIndex+1,suggestionItems.length-1);suggestionBox.querySelectorAll('.suggestion').forEach((b,i)=>b.classList.toggle('active',i===suggestionIndex));}else if(e.key==='ArrowUp'&&suggestionItems.length){e.preventDefault();suggestionIndex=Math.max(0,suggestionIndex-1);suggestionBox.querySelectorAll('.suggestion').forEach((b,i)=>b.classList.toggle('active',i===suggestionIndex));}else if(e.key==='Enter'){e.preventDefault();if(suggestionIndex>=0&&suggestionItems[suggestionIndex])chooseSuggestion(suggestionItems[suggestionIndex]);else searchVessel();}else if(e.key==='Escape')closeSuggestions();});
  document.addEventListener('click',e=>{if(!$('searchPanel').contains(e.target))closeSuggestions();});
- // Open Waters is isolated in its adapter; source failures cannot stop the main map.
-
-
+ // Open Waters runs as an independent adapter and merges into the same MMSI store.
+ import('./openwaters-ais.js').then(({addOpenWaters})=>{
+  addOpenWaters(leafletMap,(record,isSnapshot)=>addPosition(record,isSnapshot));
+ }).catch(err=>console.warn('OPEN OCEANS: Open Waters adapter unavailable; other feeds continue.',err));
  try{connect();}catch(err){setStatus('STARTUP ERROR');$('trackNote').textContent='Startup error: '+(err&&err.message?err.message:String(err));console.error('OPEN OCEANS startup error:',err);}
  });
 })();
