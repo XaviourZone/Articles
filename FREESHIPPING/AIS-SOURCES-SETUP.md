@@ -4,11 +4,12 @@
 
 ### Open Waters AIS
 
-- Endpoint: `wss://ais.openwaters.io/v1/stream` and `https://ais.openwaters.io/v1/vessels`.
-- Anonymous access is free for non-commercial use; no API key is required.
-- Anonymous limits documented by Open Waters: 2 concurrent streams per address, 20 messages/second per stream, 100 square degrees per stream/query, and 20 area/list queries per minute.
-- The app polls 15 regional snapshots per minute (one request every 4 seconds) and leaves headroom for track requests. The live subscription uses two 7° × 7° boxes (98 square degrees total) and rotates every 12 seconds.
-- The API's source/attribution/license metadata is retained with each vessel record. Underlying source licenses vary; preserve their credits and follow each source's terms.
+- The supplied `openwaters-ais.js` uses the vector-tile endpoint: `https://ais.openwaters.io/v1/vessels/tiles/{z}/{x}/{y}`.
+- Anonymous use is available for non-commercial use; no API key is required.
+- The adapter computes tiles from the current Leaflet viewport, limits each refresh to 16 tile requests, and refreshes after map movement and every 30 seconds.
+- Tiles are decoded using `@mapbox/vector-tile` and `pbf` ESM packages from esm.sh. Vessel reports are merged into the existing shared MMSI store; the adapter does not create a second marker layer.
+- The app requests Open Waters vessel history first when a vessel is selected, then falls back to OpenSeaFeed history.
+- Open Waters is credited in the Leaflet attribution control. Underlying receiver/source licenses can differ; retain source metadata and follow the source-specific terms.
 - Documentation: https://openwaters.io/api/ais/
 
 ### Digitraffic / Fintraffic
@@ -19,22 +20,22 @@
 - Licence: Creative Commons Attribution 4.0 (CC BY 4.0).
 - Official documentation: https://www.digitraffic.fi/en/marine-traffic/
 
-## Not enabled: BarentsWatch
+## Reviewed but not enabled: BarentsWatch
 
-BarentsWatch publishes separate Norwegian Coastal Administration live AIS coverage, including Norwegian coastal and Svalbard areas. It excludes some smaller fishing and leisure vessels and is geographically limited to Norwegian maritime zones. API use requires a registered AIS client and OAuth client-credentials token (`scope=ais`). The client secret must be stored in a server-side environment secret and exchanged for a short-lived access token by a backend/edge worker. Never add either secret or token to `index.html`, a public JavaScript module, or Git history.
+BarentsWatch offers Norwegian coastal and Svalbard AIS coverage. It requires a registered AIS API client and OAuth client-credentials token (`scope=ais`). Its client secret and access token must be stored server-side in environment secrets and exchanged by a backend/edge worker. Never add either to `index.html`, a public JavaScript module, or Git history.
 
 Documentation:
 - https://developer.barentswatch.no/docs/AIS/live-ais-api/
 - https://developer.barentswatch.no/docs/appreg/
 
-## Not enabled: AISHub
+## Reviewed but not enabled: AISHub
 
-AISHub access is reciprocal: an operator must contribute a qualifying AIS receiver and obtain approved access. Do not scrape its website or redistribute data outside its terms. Keep its credentials server-side if access is granted.
+AISHub access is reciprocal and requires an eligible contributing receiver and approved credentials. Do not scrape its website or redistribute data outside its terms.
 
 ## Removed
 
-AISStream-specific browser relay code and its Cloudflare Worker were removed. The old worker expected a secret for a service no longer available.
+AISStream-specific browser relay code and its old Cloudflare Worker have been removed.
 
 ## Security
 
-No provider secret or API key is committed in this folder. GitHub Pages is a public static site; any credential placed in its JavaScript is public to every visitor. Add credentialed sources only through a backend/edge worker with secrets configured outside Git.
+No provider secret or API key is committed in this folder. GitHub Pages is a public static site; any credential placed in its JavaScript is public to every visitor. Credentialed sources must use a backend/edge worker with secrets configured outside Git.

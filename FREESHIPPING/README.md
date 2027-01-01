@@ -1,37 +1,34 @@
 # OPEN OCEANS — Live Maritime Map
 
-A mobile-first live AIS map. The page merges vessel reports from independent public feeds by MMSI, so the map, search, vessel details, photos and recent-track view share one vessel record.
+A mobile-first live AIS map. Independent providers are merged by MMSI into the existing vessel store, so the map, search, vessel details, vessel images and recent-track workflow continue to use the same records.
 
 ## Open the site
 
 https://xaviourzone.github.io/Articles/FREESHIPPING/
 
-## Data sources
+## Enabled AIS sources
 
-- **OpenSeaFeed** — existing anonymous global WebSocket, fleet snapshot and recent-history fallback.
-- **Open Waters AIS** — anonymous non-commercial WebSocket and regional GeoJSON snapshots. The app rotates through 27 maritime corridors. Its snapshot poller makes 15 area requests per minute; each query and live subscription stays within the anonymous 100-square-degree area limit. Two 7° × 7° live boxes are subscribed at a time (98 square degrees total).
-- **Digitraffic / Fintraffic** — public Finnish/Baltic AIS locations, polled once per minute within a 500 km radius of Helsinki. The API asks applications to identify themselves and publishes the data under CC BY 4.0.
+- **OpenSeaFeed** — the existing global live WebSocket, fleet snapshot and recent-history fallback.
+- **Open Waters AIS** — anonymous, non-commercial vector-tile feed. The supplied `openwaters-ais.js` was adapted to read only tiles covering the current Leaflet viewport, decode the vector tiles and pass vessel positions into the app's shared MMSI store. It refreshes after map movement and every 30 seconds. A refresh is capped at 16 tile requests; failed tiles do not prevent successful tiles or other feeds from working. Open Waters is also tried first for selected-vessel historical tracks.
+- **Digitraffic / Fintraffic** — public Finnish/Baltic AIS locations, polled once per minute within a 500 km radius of Helsinki. The request identifies this application with the documented `Digitraffic-User` header. Data is credited under CC BY 4.0.
 
-Open Waters source metadata and attribution are retained on vessel records. The map credits Open Waters AIS and Digitraffic/Fintraffic; the selected vessel's source field also exposes its source credit as a tooltip.
+Each source adds its own data to the existing map; no provider draws a separate set of vessel markers. The selected vessel's source credit is available in the source label tooltip and map attribution.
 
-## Tracks
+## Additional providers reviewed
 
-When a vessel is selected, the app requests its Open Waters track first and falls back to OpenSeaFeed history. Historical fixes are merged with live fixes and deduplicated by position. Tracks are only as complete as the source archives and receiver coverage.
+**BarentsWatch** offers useful Norwegian coastal and Svalbard coverage not supplied by the global Open Waters tiles in the same way. It requires a registered AIS API client and OAuth client-credentials token, so it is not enabled in this static public site. A server-side proxy with credentials stored as environment secrets is needed. **AISHub** is reciprocal and requires an eligible contributing receiver and approved access. No credentials have been embedded.
 
-## Additional providers
+AISStream-specific integration code and its old Cloudflare Worker have been removed.
 
-BarentsWatch offers valuable Norwegian and Svalbard coverage, but requires a registered AIS API client and OAuth client-credentials token. Do not put its client secret or access token in this public repository. A server-side proxy/worker with secrets stored as environment secrets is required before it can be enabled. AISHub access is reciprocal and requires a contributing receiver and approved API credentials.
+## Limitations
 
-AISStream-specific code and its old proxy worker have been removed.
-
-## Important limitations
-
-- Free AIS sources have uneven geographic coverage, receiver outages, reporting gaps and varying delays. A provider cannot show a vessel that no receiver has heard.
-- Open Waters anonymous limits can change under service load. The current polling schedule intentionally leaves request headroom for individual track lookups.
-- Digitraffic is regional, not a global feed. Its addition will not materially increase vessel counts in the Indian Ocean.
-- A vessel's reported AIS positions are not proof of its exact path between transmissions. This map is not for navigation or safety-of-life decisions.
-- Globe/map libraries and map tiles are loaded from public CDNs and require internet access.
+- Free AIS sources have uneven geographic coverage, receiver outages, reporting gaps and varying delays. No feed can show a vessel that no receiver has heard.
+- Open Waters requests are limited to the current viewport, capped at 16 tiles per refresh and refreshed every 30 seconds or after map movement.
+- Digitraffic is regional, not global; it is not expected to materially increase vessel counts in the Indian Ocean.
+- Vessel history depends on the provider's archive and the vessel's AIS reporting frequency. Positions do not prove the vessel's exact path between transmissions.
+- This map is not for navigation or safety-of-life decisions.
+- Leaflet, vector-tile decoder dependencies and map tiles load from public CDNs and require internet access.
 
 ## Attribution
 
-AIS data credits are displayed in the map attribution control. Open Waters source-level licenses and credit may differ by underlying receiver/network; consult the source attribution and license carried with each record. Digitraffic / Fintraffic data is CC BY 4.0. Base map attribution is provided by Leaflet's selected map layer.
+Open Waters AIS is credited in the Leaflet attribution control. Digitraffic / Fintraffic is credited there under CC BY 4.0. Open Waters underlying source licenses can vary; preserve provider source metadata and comply with applicable source terms. Base-map attribution is provided by the selected Leaflet tile layer.
